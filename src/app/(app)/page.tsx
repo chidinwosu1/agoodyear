@@ -93,7 +93,7 @@ export default function HomePage() {
             <h1 className="display mt-2 text-[2.2rem] leading-tight sm:text-5xl">
               {greeting()}{profile?.first_name ? `, ${profile.first_name}` : ""}.
             </h1>
-            <p className="mt-1 text-lg font-semibold text-white/90 sm:text-xl">Your year of purpose. Dream · Plan · Pray · Achieve</p>
+            <p className="mt-1 text-lg font-semibold text-white/90 sm:text-xl">Your year of purpose. {journey.motto}</p>
             {daysUntil > 0 && <p className="mt-3 inline-block rounded-md bg-white/20 px-2.5 py-1 text-xs font-semibold backdrop-blur">Your year begins in {daysUntil} {daysUntil === 1 ? "day" : "days"}</p>}
           </div>
         </div>

@@ -28,6 +28,7 @@ export interface JourneyContent {
   short: string;          // nav label: "Faith"
   description: string;    // one sentence for the chooser
   principles: string[];   // footer: FAITH / INTENTION / ACTION / GROWTH
+  motto: string;          // "Dream · Plan · Pray · Achieve"
   terms: {
     sectionTitle: string;
     sectionSubtitle: string;

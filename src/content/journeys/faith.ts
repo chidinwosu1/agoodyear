@@ -10,6 +10,7 @@ export const faithJourney: JourneyContent = {
   short: "Faith",
   description: "Plan your year with Scripture, prayer, devotionals and spiritual reflection at the center.",
   principles: ["Faith", "Intention", "Action", "Growth"],
+  motto: "Dream · Plan · Pray · Achieve",
   terms: {
     sectionTitle: "Begin with God",
     sectionSubtitle: "Seek ye first the kingdom of God. A quiet place for Scripture, prayer, gratitude, and the people who walk with you.",

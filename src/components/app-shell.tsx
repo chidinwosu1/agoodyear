@@ -178,7 +178,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <main id="main" className="mx-auto max-w-6xl px-5 pb-10 pt-7 sm:px-8">{children}</main>
           <footer className="no-print mx-auto flex max-w-6xl items-center justify-between border-t border-line px-5 py-4 text-[0.68rem] font-bold tracking-[0.12em] text-label sm:px-8">
             <span>{journey.principles.join(" / ").toUpperCase()}</span>
-            <span className="hidden sm:inline">DREAM · PLAN · PRAY · ACHIEVE</span>
+            <span className="hidden sm:inline">{journey.motto.toUpperCase()}</span>
           </footer>
         </div>
         <div className="paint no-print mb-[calc(3.5rem+env(safe-area-inset-bottom))] h-2 w-full lg:mb-0" aria-hidden />

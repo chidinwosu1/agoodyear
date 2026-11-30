@@ -34,6 +34,7 @@ export const purposeJourney: JourneyContent = {
   short: "Purpose",
   description: "Plan your year around your values, self-discovery, intentional living and personal growth.",
   principles: ["Purpose", "Intention", "Action", "Growth"],
+  motto: "Dream · Plan · Act · Achieve",
   terms: {
     sectionTitle: "Begin with Intention",
     sectionSubtitle: "Clarify what you value, reflect on who you're becoming, and live each month on purpose.",
