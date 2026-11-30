@@ -1,0 +1,266 @@
+"use client";
+
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { useStore } from "@/lib/store";
+import { Button, cx, Skeleton } from "@/components/ui";
+import { DEFAULT_CATEGORIES, JOURNEY, PRINCIPLES, TAGLINE } from "@/content/planner";
+import { PLANNER_SCRIPTURES } from "@/content/scriptures";
+
+const STEPS = ["welcome", "name", "year", "vision", "word", "scripture", "goodyear", "areas"] as const;
+
+function defaultYear() {
+  const now = new Date();
+  return now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear();
+}
+
+function Onboarding() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const startNew = params.get("new") === "1";
+  const phase = useStore((s) => s.phase);
+  const profile = useStore((s) => s.profile);
+  const plan = useStore((s) => s.plan);
+  const plans = useStore((s) => s.plans);
+  const { createPlan, updatePlan, updateProfile, switchPlan } = useStore.getState();
+
+  const editingPlan = startNew ? null : plan;
+  const [step, setStep] = useState(() => (editingPlan && !editingPlan.onboarding_complete ? Math.max(1, editingPlan.onboarding_step) : 0));
+  const [name, setName] = useState(profile?.first_name ?? "");
+  const [year, setYear] = useState(String(startNew ? Math.max(defaultYear(), ...plans.map((p) => p.year + 1)) : editingPlan?.year ?? defaultYear()));
+  const [vision, setVision] = useState(editingPlan?.vision ?? "");
+  const [word, setWord] = useState(editingPlan?.word_of_year ?? "");
+  const [scriptureRef, setScriptureRef] = useState(editingPlan?.scripture_ref ?? "");
+  const [scriptureText, setScriptureText] = useState(editingPlan?.scripture_text ?? "");
+  const [goodYear, setGoodYear] = useState(editingPlan?.good_year_answer ?? "");
+  const [areas, setAreas] = useState<string[]>(editingPlan?.focus_areas ?? []);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [activePlanId, setActivePlanId] = useState<string | null>(editingPlan?.id ?? null);
+
+  useEffect(() => {
+    if (phase === "signed_out") router.replace("/login");
+  }, [phase, router]);
+
+  const total = STEPS.length - 1;
+  const key = STEPS[step];
+
+  async function save(nextStep: number, mode: "next" | "finish" | "later" = "next") {
+    const finish = mode === "finish";
+    setError(null);
+    setBusy(true);
+    try {
+      if (key === "name" && name.trim() !== (profile?.first_name ?? "")) await updateProfile({ first_name: name.trim() || null });
+      let id = activePlanId;
+      if (key === "year" && !id) {
+        const y = Number(year);
+        if (!Number.isInteger(y) || y < 2000 || y > 2200) throw new Error("Please choose a year between 2000 and 2200.");
+        const existing = useStore.getState().plans.find((p) => p.year === y);
+        if (existing) {
+          await switchPlan(existing.id);
+          id = existing.id;
+        } else {
+          const created = await createPlan(y);
+          if (!created) throw new Error("We couldn't start that plan.");
+          id = created.id;
+        }
+        setActivePlanId(id);
+      }
+      if (id) {
+        await updatePlan({
+          vision: vision.trim() || null,
+          word_of_year: word.trim() || null,
+          scripture_ref: scriptureRef.trim() || null,
+          scripture_text: scriptureText.trim() || null,
+          good_year_answer: goodYear.trim() || null,
+          focus_areas: areas,
+          onboarding_step: Math.max(nextStep, 1),
+          ...(finish ? { onboarding_complete: true } : {}),
+        });
+      }
+      if (mode === "finish") router.push("/wishlist");
+      else if (mode === "later") router.push("/");
+      else setStep(nextStep);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function exploreDemo() {
+    setBusy(true);
+    const y = new Date().getFullYear();
+    const existing = useStore.getState().plans.find((p) => p.year === y);
+    if (existing) {
+      setError(`You already have a ${y} plan. Sample data can be added as a separate year from Settings.`);
+      setBusy(false);
+      return;
+    }
+    const created = await createPlan(y, { demo: true });
+    setBusy(false);
+    if (created) router.push("/");
+  }
+
+  const canGoBack = step > 0 && !(activePlanId && step === 3 && !editingPlan);
+  const needsPlanFirst = step >= 3 && !activePlanId;
+  useEffect(() => {
+    if (needsPlanFirst) setStep(2);
+  }, [needsPlanFirst]);
+
+  const subcats = useMemo(() => DEFAULT_CATEGORIES, []);
+
+  if (phase === "loading") return <div className="mx-auto max-w-xl p-8"><Skeleton className="h-96" /></div>;
+
+  return (
+    <main id="main" className="mx-auto flex min-h-dvh max-w-2xl flex-col px-4 py-8 sm:py-12">
+      <div className="mb-8 flex items-center justify-between">
+        <p className="font-script text-4xl">The Good Year</p>
+        {step > 0 && <p className="text-sm text-muted">Step {step} of {total}</p>}
+      </div>
+      {step > 0 && (
+        <div className="mb-8 flex gap-1" aria-hidden>
+          {Array.from({ length: total }, (_, i) => <span key={i} className={cx("h-1 flex-1 rounded-full", i < step ? "bg-gold" : "bg-surface-2")} />)}
+        </div>
+      )}
+
+      <section className="flex-1" aria-live="polite">
+        {key === "welcome" && (
+          <div>
+            <p className="eyebrow text-gold-ink">Begin with God</p>
+            <h1 className="display mt-2 text-5xl leading-tight">Your good year begins here.</h1>
+            <p className="mt-3 text-lg text-muted">{TAGLINE} A place for your hopes, your plans, and the steps that bring them to life.</p>
+            <ol className="mt-8 grid gap-3 sm:grid-cols-2">
+              {JOURNEY.map((j, i) => (
+                <li key={j.step} className="rounded-2xl border border-line bg-surface p-4">
+                  <span className="text-xs font-semibold text-gold-ink">0{i + 1}</span>
+                  <p className="display text-2xl">{j.step}</p>
+                  <p className="text-sm text-muted">{j.text}</p>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-6 rounded-2xl bg-blush-soft/70 p-4 text-sm">You do not need to have everything figured out on day one. Every question is optional, and you can come back anytime. Progress matters more than perfection.</p>
+            <p className="mt-4 text-xs tracking-[0.2em] text-muted">{PRINCIPLES.join(" · ").toUpperCase()}</p>
+          </div>
+        )}
+
+        {key === "name" && (
+          <Question title="What should we call you?" hint="Just your first name is perfect.">
+            <input aria-label="First name" className="field text-lg" autoFocus value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" />
+          </Question>
+        )}
+
+        {key === "year" && (
+          <Question title="Which year are you planning?" hint="You can plan any year, and keep a separate plan for each one.">
+            <input aria-label="Planning year" type="number" min={2000} max={2200} className="field max-w-40 text-lg" value={year} onChange={(e) => setYear(e.target.value)} disabled={!!activePlanId} />
+            {activePlanId && <p className="mt-2 text-sm text-muted">Your {year} plan is saved. You can start another year anytime from Settings.</p>}
+          </Question>
+        )}
+
+        {key === "vision" && (
+          <Question title="Write the vision." hint="“Write the vision, and make it plain upon tables.” — Habakkuk 2:2. In a few sentences, what do you hope this year becomes?">
+            <textarea aria-label="Personal vision for the year" className="field min-h-40 text-lg" autoFocus value={vision} onChange={(e) => setVision(e.target.value)} placeholder="This is the year I…" />
+          </Question>
+        )}
+
+        {key === "word" && (
+          <Question title="Choose a word for your year." hint="One word to return to when life gets full — e.g. Steadfast, Rest, Bold, Faithful.">
+            <input aria-label="Word of the year" className="field text-lg" maxLength={60} autoFocus value={word} onChange={(e) => setWord(e.target.value)} />
+          </Question>
+        )}
+
+        {key === "scripture" && (
+          <Question title="Is there a Scripture for your year?" hint="Choose one from the planner, or write your own.">
+            <div className="grid max-h-72 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+              {PLANNER_SCRIPTURES.map((s) => (
+                <button key={s.reference} type="button" aria-pressed={scriptureRef === s.reference} onClick={() => { setScriptureRef(s.reference); setScriptureText(s.text); }}
+                  className={cx("rounded-2xl border p-3 text-left text-sm transition", scriptureRef === s.reference ? "border-gold bg-gold-soft/60" : "border-line bg-surface hover:border-gold/60")}>
+                  <span className="display block text-lg leading-snug">“{s.text}”</span>
+                  <span className="text-xs font-semibold text-gold-ink">{s.reference}</span>
+                </button>
+              ))}
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-[10rem_1fr]">
+              <input aria-label="Scripture reference" className="field" placeholder="Reference" value={scriptureRef} onChange={(e) => setScriptureRef(e.target.value)} />
+              <input aria-label="Scripture text" className="field" placeholder="Verse text" value={scriptureText} onChange={(e) => setScriptureText(e.target.value)} />
+            </div>
+          </Question>
+        )}
+
+        {key === "goodyear" && (
+          <Question title="What would make this a good year?" hint="Picture December. What happened that made you grateful?">
+            <textarea aria-label="What would make this a good year?" className="field min-h-40 text-lg" autoFocus value={goodYear} onChange={(e) => setGoodYear(e.target.value)} />
+          </Question>
+        )}
+
+        {key === "areas" && (
+          <Question title="Which areas of life would you like to grow in?" hint="Choose as many as you like. We'll use these to start your wishlist.">
+            <div className="space-y-5">
+              {subcats.map((top) => (
+                <fieldset key={top.name}>
+                  <legend className="eyebrow mb-2">{top.name}</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {top.children.map((c) => {
+                      const on = areas.includes(c);
+                      return (
+                        <button key={c} type="button" aria-pressed={on} onClick={() => setAreas(on ? areas.filter((a) => a !== c) : [...areas, c])}
+                          className={cx("rounded-full border px-3 py-1.5 text-sm transition min-h-10", on ? "border-gold bg-gold-soft text-gold-ink" : "border-line bg-surface text-muted hover:text-ink")}>
+                          {c}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              ))}
+            </div>
+          </Question>
+        )}
+      </section>
+
+      {error && <p role="alert" className="mt-4 rounded-xl bg-blush-soft px-3 py-2 text-sm text-danger">{error}</p>}
+
+      <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+        <div>
+          {canGoBack && <Button variant="ghost" onClick={() => setStep(step - 1)} disabled={busy}><ArrowLeft size={16} /> Back</Button>}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {key === "welcome" ? (
+            <>
+              <Button onClick={exploreDemo} disabled={busy}>Explore with sample data</Button>
+              <Button variant="primary" onClick={() => setStep(1)} disabled={busy}>Start my plan <ArrowRight size={16} /></Button>
+            </>
+          ) : (
+            <>
+              {activePlanId && <Button variant="ghost" onClick={() => save(step, "later")} disabled={busy}>Save & finish later</Button>}
+              {step > 2 && step < total && <Button variant="ghost" onClick={() => save(step + 1)} disabled={busy}>Skip</Button>}
+              {step < total ? (
+                <Button variant="primary" onClick={() => save(step + 1)} disabled={busy}>Continue <ArrowRight size={16} /></Button>
+              ) : (
+                <Button variant="primary" onClick={() => save(step, "finish")} disabled={busy}>Start dreaming <ArrowRight size={16} /></Button>
+              )}
+            </>
+          )}
+        </div>
+      </footer>
+    </main>
+  );
+}
+
+function Question({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <h1 className="display text-4xl leading-tight sm:text-5xl">{title}</h1>
+      {hint && <p className="mt-2 text-muted">{hint}</p>}
+      <div className="mt-6">{children}</div>
+    </div>
+  );
+}
+
+export default function OnboardingPage() {
+  return (
+    <Suspense>
+      <Onboarding />
+    </Suspense>
+  );
+}

@@ -23,6 +23,15 @@ export function convertWishlistToGoal(itemId: string): Goal | null {
   return goal;
 }
 
+export function deleteCategory(categoryId: string) {
+  const { data } = S();
+  const ids = [categoryId, ...data.life_categories.filter((c) => c.parent_id === categoryId).map((c) => c.id)];
+  const set = new Set(ids);
+  for (const w of data.wishlist_items) if (w.category_id && set.has(w.category_id)) S().patch("wishlist_items", w.id, { category_id: null });
+  for (const g of data.goals) if (g.category_id && set.has(g.category_id)) S().patch("goals", g.id, { category_id: null });
+  S().remove("life_categories", ids);
+}
+
 // ───────────── Goals ─────────────
 
 export function deleteGoal(goalId: string) {
