@@ -180,7 +180,8 @@ export function buildDemoPlan(planId: string, year: number, today: string = toda
   // Milestones
   const ms = (goal: Goal, title: string, month: number, day = 28) => {
     const due = iso(month, Math.min(day, Number(lastDayOfMonth(year, month).slice(8))));
-    const m = makeRow("milestones", planId, { goal_id: goal.id, title, month, due_date: due, completed: past(due), completed_at: past(due) ? new Date(due).toISOString() : null, sort_order: month });
+    const done = past(due) && rand(title) > 0.3; // a few past milestones are still in progress, like real life
+    const m = makeRow("milestones", planId, { goal_id: goal.id, title, month, due_date: due, completed: done, completed_at: done ? new Date(due).toISOString() : null, sort_order: month });
     d.milestones.push(m);
     return m;
   };

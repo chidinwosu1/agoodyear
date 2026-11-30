@@ -95,7 +95,7 @@ export default function FocusPage() {
       {active.length === 0 ? (
         <EmptyState title="Nothing to prioritize yet" action={<LinkButton href="/wishlist" variant="primary">Go to wishlist</LinkButton>}>Convert a few dreams into goals, then come back to choose your focus.</EmptyState>
       ) : (
-        <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+        <div className="grid gap-6 2xl:grid-cols-[1fr_22rem]">
           <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onStart} onDragOver={onOver} onDragEnd={onEnd} onDragCancel={() => { setDragging(null); setCols(fromStore); }}>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3">
               {COLS.filter((c) => c.key !== "unsorted" || cols.unsorted.length > 0).map((c) => (
@@ -105,7 +105,7 @@ export default function FocusPage() {
             <DragOverlay>{dragging && byId.get(dragging) ? <div className="rounded-2xl border border-gold bg-surface p-3 shadow-card">{byId.get(dragging)!.title}</div> : null}</DragOverlay>
           </DndContext>
 
-          <aside className="space-y-4" aria-live="polite">
+          <aside className="grid gap-4 md:grid-cols-2 2xl:block 2xl:space-y-4" aria-live="polite">
             {sel ? <FocusPanel goal={sel} /> : (
               <Card className="bg-blush-soft/40">
                 <p className="eyebrow mb-2">Reflect before you rank</p>

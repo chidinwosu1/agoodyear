@@ -252,16 +252,21 @@ export function SelectField<T extends string>({
 
 export function Check({ checked, onChange, label, className, hideLabel, size = "md" }: { checked: boolean; onChange: (v: boolean) => void; label: string; className?: string; hideLabel?: boolean; size?: "sm" | "md" }) {
   const id = useId();
+  const dim = size === "sm" ? "h-4 w-4" : "h-5 w-5";
   return (
     <span className={cx("inline-flex items-center gap-2", className)}>
-      <input
-        id={id}
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className={cx("shrink-0 cursor-pointer appearance-none rounded-full border-2 border-gold bg-surface transition checked:border-gold checked:bg-gold", size === "sm" ? "h-4 w-4" : "h-5 w-5",
-          "checked:bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22 fill=%22white%22><path d=%22M8 13.2 4.8 10l-1.1 1.1L8 15.4l8.3-8.3-1.1-1.1z%22/></svg>')] bg-center bg-no-repeat")}
-      />
+      <span className={cx("relative inline-flex shrink-0", dim)}>
+        <input
+          id={id}
+          type="checkbox"
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+          className={cx("peer cursor-pointer appearance-none rounded-full border-2 border-gold bg-surface transition checked:bg-gold", dim)}
+        />
+        <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute inset-0 hidden h-full w-full p-[2px] text-white peer-checked:block" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5.5 10.5l3 3 6-7" />
+        </svg>
+      </span>
       <label htmlFor={id} className={cx("cursor-pointer", hideLabel && "sr-only")}>{label}</label>
     </span>
   );

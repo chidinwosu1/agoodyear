@@ -113,7 +113,7 @@ function MonthCard({ month, current, goalsById }: { month: number; current: bool
   }
 
   return (
-    <li ref={setNodeRef} aria-label={MONTH_NAMES[month - 1]} className={cx("flex flex-col rounded-3xl border bg-surface p-4 shadow-card transition", isOver ? "border-gold ring-2 ring-gold/30" : current ? "border-gold/70" : "border-line")}>
+    <li ref={setNodeRef} aria-label={MONTH_NAMES[month - 1]} className={cx("flex min-w-0 flex-col rounded-3xl border bg-surface p-4 shadow-card transition", isOver ? "border-gold ring-2 ring-gold/30" : current ? "border-gold/70" : "border-line")}>
       <div className="flex items-center justify-between">
         <h2 className="eyebrow !text-[0.75rem] !text-ink">{MONTH_NAMES[month - 1]}{current && <span className="ml-2 text-gold-ink">· Now</span>}</h2>
         <Link href={`/plan/${month}`} className="inline-flex items-center gap-1 text-xs text-gold-ink hover:underline">Open <ArrowRight size={12} /></Link>
