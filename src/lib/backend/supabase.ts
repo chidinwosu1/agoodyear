@@ -4,6 +4,7 @@ import { defaultProfile } from "../defaults";
 import { detectTimeZone } from "../dates";
 import { emptyPlanData, PLAN_TABLES, type AnnualPlan, type PlanData, type PlanTables, type Profile, type TableName } from "../types";
 import { BackendError, type AuthUser, type Backend, type Devotional } from "./types";
+import { computeEntitlement, DEFAULT_PLANS, type BillingPlan, type Entitlement } from "../billing";
 
 function fail(error: { message: string } | null, friendly?: string): void {
   if (error) throw new BackendError(friendly ?? error.message);
@@ -24,7 +25,7 @@ export class SupabaseBackend implements Backend {
   }
 
   async signUp(email: string, password: string, firstName: string) {
-    const { data, error } = await this.sb.auth.signUp({ email, password, options: { data: { first_name: firstName } } });
+    const { data, error } = await this.sb.auth.signUp({ email, password, options: { data: { first_name: firstName }, emailRedirectTo: `${location.origin}/login?verified=1` } });
     fail(error);
     if (!data.user) throw new BackendError("Please check your email to confirm your account.");
     if (!data.session) throw new BackendError("Almost there — please confirm your email, then sign in.");
@@ -57,7 +58,8 @@ export class SupabaseBackend implements Backend {
   }
 
   async saveProfile(profile: Profile) {
-    const { error } = await this.sb.from("profiles").upsert({ ...profile, user_id: profile.id });
+    const { trial_started_at: _t, ...rest } = profile; // the trial start is set by the database, never by the client
+    const { error } = await this.sb.from("profiles").upsert({ ...rest, user_id: profile.id });
     fail(error);
   }
 
@@ -123,6 +125,41 @@ export class SupabaseBackend implements Backend {
       for (let i = 0; i < rows.length; i += 500) await this.insert(t, rows.slice(i, i + 500) as never);
     }
     for (const l of links) await this.update("wishlist_items", l.id, { converted_goal_id: l.converted_goal_id });
+  }
+
+  billingEnabled = process.env.NEXT_PUBLIC_BILLING_ENABLED === "true";
+
+  async getEntitlement(profile: Profile): Promise<Entitlement> {
+    const { data, error } = await this.sb.rpc("entitlement");
+    const row = Array.isArray(data) ? data[0] : data;
+    if (error || !row) {
+      // If the check itself fails, fall back to the trial clock rather than locking anyone out. The database still enforces access.
+      return computeEntitlement({ trialStartedAt: profile.trial_started_at ?? new Date().toISOString() });
+    }
+    return {
+      hasAccess: !!row.has_access,
+      reason: row.reason,
+      trialEndsAt: row.trial_ends_at,
+      subscriptionStatus: row.subscription_status,
+      planId: row.plan_id,
+      currentPeriodEnd: row.current_period_end,
+      cancelAtPeriodEnd: !!row.cancel_at_period_end,
+    };
+  }
+
+  async getBillingPlans(): Promise<BillingPlan[]> {
+    const { data, error } = await this.sb.from("billing_plans").select("id, name, interval, currency, unit_amount").eq("active", true).order("sort");
+    return error || !data?.length ? DEFAULT_PLANS : (data as BillingPlan[]);
+  }
+
+  async requestPasswordReset(email: string): Promise<void> {
+    const { error } = await this.sb.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/reset-password` });
+    fail(error);
+  }
+
+  async updatePassword(password: string): Promise<void> {
+    const { error } = await this.sb.auth.updateUser({ password });
+    fail(error);
   }
 
   async listDevotionals(): Promise<Devotional[]> {

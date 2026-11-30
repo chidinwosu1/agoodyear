@@ -19,6 +19,8 @@ export interface Profile {
   active_plan_id: string | null;
   /** Guided journey (content + terminology only). Any registered journey id; defaults to "faith". */
   journey: string;
+  /** Start of the free trial (no card needed). */
+  trial_started_at?: string;
 }
 
 export type ReminderKind =

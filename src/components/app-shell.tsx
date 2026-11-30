@@ -9,6 +9,7 @@ import { computeReminders } from "@/lib/reminders";
 import { useFocusMonth, useJourney, useToday } from "@/lib/hooks";
 import { cx, IconButton, Skeleton } from "./ui";
 import { isSupabaseConfigured } from "@/lib/backend";
+import { TrialBanner } from "./billing";
 
 const NAV = [
   { href: "/", label: "Home", icon: Home },
@@ -174,6 +175,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Reminders />
           </div>
         </header>
+        <TrialBanner />
         <div className="page-rail flex-1">
           <main id="main" className="mx-auto max-w-6xl px-5 pb-10 pt-7 sm:px-8">{children}</main>
           <footer className="no-print mx-auto flex max-w-6xl items-center justify-between border-t border-line px-5 py-4 text-[0.68rem] font-bold tracking-[0.12em] text-label sm:px-8">

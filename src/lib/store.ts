@@ -6,6 +6,7 @@ import { makePlan, makeRow } from "./defaults";
 import { emptyPlanData, type AnnualPlan, type PlanData, type PlanTables, type Profile, type TableName } from "./types";
 import { validateRow } from "./validation";
 import { seedCategories } from "./seed";
+import type { BillingPlan, Entitlement } from "./billing";
 
 export type Phase = "loading" | "signed_out" | "needs_plan" | "ready" | "error";
 
@@ -26,6 +27,11 @@ interface State {
   lastSavedAt: number | null;
   toasts: Toast[];
   fatal: string | null;
+  entitlement: Entitlement | null;
+  billingPlans: BillingPlan[];
+  refreshEntitlement(): Promise<void>;
+  /** True when edits are allowed; otherwise explains (once) and returns false. Data is never deleted. */
+  canEdit(table?: TableName): boolean;
 
   init(): Promise<void>;
   signIn(email: string, password: string): Promise<void>;
@@ -81,6 +87,8 @@ export const useStore = create<State>((set, get) => {
   async function loadUser(user: AuthUser) {
     const be = getBackend();
     const [profile, plans] = await Promise.all([be.getProfile(user), be.listPlans()]);
+    const [entitlement, billingPlans] = await Promise.all([be.getEntitlement(profile), be.getBillingPlans()]);
+    set({ entitlement, billingPlans });
     let plan = plans.find((p) => p.id === profile.active_plan_id) ?? null;
     if (!plan && plans.length) {
       const thisYear = new Date().getFullYear();
@@ -105,6 +113,23 @@ export const useStore = create<State>((set, get) => {
     lastSavedAt: null,
     toasts: [],
     fatal: null,
+    entitlement: null,
+    billingPlans: [],
+
+    async refreshEntitlement() {
+      const profile = get().profile;
+      if (!profile) return;
+      try {
+        set({ entitlement: await getBackend().getEntitlement(profile) });
+      } catch {}
+    },
+
+    canEdit(table) {
+      const e = get().entitlement;
+      if (!e || e.hasAccess || table === "notifications") return true;
+      get().toast("Your free trial has ended. Your plan is safe and you can still view and export it — subscribe in Settings to keep planning.", "info");
+      return false;
+    },
 
     async init() {
       try {
@@ -142,6 +167,7 @@ export const useStore = create<State>((set, get) => {
     },
 
     async createPlan(year, opts = {}) {
+      if (!get().canEdit()) return null;
       const be = getBackend();
       const plan = makePlan(year, opts.fields);
       try {
@@ -193,7 +219,7 @@ export const useStore = create<State>((set, get) => {
 
     async updatePlan(patch) {
       const prev = get().plan;
-      if (!prev) return;
+      if (!prev || !get().canEdit()) return;
       const next = { ...prev, ...patch };
       set((s) => ({ plan: next, plans: s.plans.map((p) => (p.id === next.id ? next : p)) }));
       await persist(() => getBackend().updatePlan(prev.id, patch), () => set((s) => ({ plan: prev, plans: s.plans.map((p) => (p.id === prev.id ? prev : p)) })));
@@ -219,7 +245,7 @@ export const useStore = create<State>((set, get) => {
 
     insert(table, fields) {
       const plan = get().plan;
-      if (!plan) return null;
+      if (!plan || !get().canEdit(table)) return null;
       const error = validateRow(table, fields as Record<string, unknown>, false);
       if (error) {
         get().toast(error, "error");
@@ -236,7 +262,7 @@ export const useStore = create<State>((set, get) => {
 
     insertMany(table, rows) {
       const plan = get().plan;
-      if (!plan || !rows.length) return [];
+      if (!plan || !rows.length || !get().canEdit(table)) return [];
       const made = rows.map((f) => makeRow(table, plan.id, f));
       set((s) => ({ data: { ...s.data, [table]: [...s.data[table], ...made] } }));
       const ids = new Set(made.map((r) => r.id));
@@ -248,6 +274,7 @@ export const useStore = create<State>((set, get) => {
     },
 
     patch(table, id, fields) {
+      if (!get().canEdit(table)) return false;
       const error = validateRow(table, fields as Record<string, unknown>, true);
       if (error) {
         get().toast(error, "error");

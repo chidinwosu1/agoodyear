@@ -1,4 +1,5 @@
 import type { AnnualPlan, PlanData, PlanTables, Profile, TableName } from "../types";
+import type { BillingPlan, Entitlement } from "../billing";
 
 export interface AuthUser {
   id: string;
@@ -40,6 +41,14 @@ export interface Backend {
   importPlanData(planId: string, data: PlanData): Promise<void>;
 
   listDevotionals(): Promise<Devotional[]>;
+
+  /** Who can create and change planning content right now (trial, subscription, grant). */
+  getEntitlement(profile: Profile): Promise<Entitlement>;
+  getBillingPlans(): Promise<BillingPlan[]>;
+  /** Whether real checkout is available (Supabase + Stripe configured). */
+  billingEnabled: boolean;
+  requestPasswordReset(email: string): Promise<void>;
+  updatePassword(password: string): Promise<void>;
 }
 
 export class BackendError extends Error {}

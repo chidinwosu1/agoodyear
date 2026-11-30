@@ -8,6 +8,7 @@ import { getBackend, isSupabaseConfigured } from "@/lib/backend";
 import { detectTimeZone } from "@/lib/dates";
 import { REMINDER_LABELS } from "@/lib/reminders";
 import { JOURNEY_LIST, getJourney } from "@/content/journeys";
+import { BillingCard } from "@/components/billing";
 import type { ReminderKind } from "@/lib/types";
 import { AutoField, Badge, Button, Card, Check, cx, LinkButton, Modal, PageHeader, SectionTitle, SelectField } from "@/components/ui";
 
@@ -51,6 +52,11 @@ export default function SettingsPage() {
           <SelectField label="Time zone" hint="Used for “today”, reminders, and scheduling." value={profile.timezone} onChange={(v) => updateProfile({ timezone: v || "UTC" })} options={zones.map((z) => ({ value: z, label: z.replace(/_/g, " ") }))} />
           <SelectField label="Appearance" value={profile.color_mode} onChange={(v) => updateProfile({ color_mode: (v || "system") as typeof profile.color_mode })} options={[{ value: "system", label: "Match my device" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }]} />
         </div>
+      </Card>
+
+      <Card id="billing">
+        <SectionTitle>Plan & billing</SectionTitle>
+        <BillingCard />
       </Card>
 
       <Card id="journey">

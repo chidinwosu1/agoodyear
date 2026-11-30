@@ -246,3 +246,35 @@ test("users can choose the Purpose journey and switch journeys without losing an
   await page.goto("/");
   await expect(page.getByText("Live on purpose, one intentional step at a time.").first()).toBeVisible(); // the chosen statement is kept
 });
+
+test("the 7-day free trial needs no card, and afterwards the plan stays readable but not editable", async ({ page }, info) => {
+  await signUp(page, "Tia", `tia+${info.project.name}-${Date.now()}@example.com`);
+  await page.getByRole("button", { name: "Explore with sample data" }).click();
+  await page.waitForURL((u) => u.pathname === "/");
+  await expect(page.getByText(/days left in your free trial/)).toBeVisible();
+  await page.goto("/settings#billing");
+  await expect(page.getByText(/Free trial · \d days left/)).toBeVisible();
+  await expect(page.getByText("$5.00")).toBeVisible();
+  await expect(page.getByText("$29.99")).toBeVisible();
+
+  // Fast-forward: the trial started 10 days ago.
+  await page.evaluate(() => {
+    const session = JSON.parse(localStorage.getItem("goodyear:v1:session")!);
+    const key = `goodyear:v1:u:${session}:profile`;
+    const p = JSON.parse(localStorage.getItem(key)!);
+    p.trial_started_at = new Date(Date.now() - 10 * 86_400_000).toISOString();
+    localStorage.setItem(key, JSON.stringify(p));
+  });
+  await page.goto("/wishlist");
+  await expect(page.getByText("Your free trial has ended. Your plan is safe")).toBeVisible();
+  await expect(page.getByText("Develop a stronger relationship with God")).toBeVisible(); // data kept and readable
+  const box = page.getByRole("textbox", { name: "Add to Prayer and devotion" });
+  await box.fill("Should not be saved");
+  await box.press("Enter");
+  await expect(page.getByText(/subscribe in Settings to keep planning/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Should not be saved")).toHaveCount(0);
+  await page.goto("/settings#billing");
+  await expect(page.getByText("Trial ended · read-only")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Export all my data/ })).toBeEnabled(); // export always available
+});

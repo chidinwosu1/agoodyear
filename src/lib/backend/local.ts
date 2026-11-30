@@ -2,6 +2,7 @@ import { defaultProfile, uid } from "../defaults";
 import { detectTimeZone } from "../dates";
 import { emptyPlanData, PLAN_TABLES, type AnnualPlan, type PlanData, type PlanTables, type Profile, type TableName } from "../types";
 import { BackendError, type AuthUser, type Backend } from "./types";
+import { computeEntitlement, DEFAULT_PLANS, type BillingPlan, type Entitlement } from "../billing";
 
 /**
  * Demo Mode: everything is stored in this browser's localStorage, namespaced per local account.
@@ -176,5 +177,33 @@ export class LocalBackend implements Backend {
 
   async listDevotionals() {
     return [];
+  }
+
+  billingEnabled = false;
+
+  async getEntitlement(profile: Profile): Promise<Entitlement> {
+    let started = profile.trial_started_at;
+    if (!started) {
+      // Accounts created before trials existed start their trial now.
+      started = new Date().toISOString();
+      write(`u:${profile.id}:profile`, { ...profile, trial_started_at: started });
+    }
+    return computeEntitlement({ trialStartedAt: started });
+  }
+
+  async getBillingPlans(): Promise<BillingPlan[]> {
+    return DEFAULT_PLANS;
+  }
+
+  async requestPasswordReset(): Promise<void> {
+    throw new BackendError("Password reset needs a connected account server. In demo mode, create a new account on this device instead.");
+  }
+
+  async updatePassword(password: string): Promise<void> {
+    const id = this.requireUser();
+    const accounts = read<LocalAccount[]>("accounts", []);
+    const salt = uid();
+    const h = await hash(password, salt);
+    write("accounts", accounts.map((a) => (a.id === id ? { ...a, salt, hash: h } : a)));
   }
 }
