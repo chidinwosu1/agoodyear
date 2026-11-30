@@ -10,12 +10,12 @@ Pricing in this document follows your latest instruction: **$5.00/month or $29.9
 
 | Decision | Recommendation | Why |
 | --- | --- | --- |
-| Shape of the system | **Modular monolith**: one Next.js app with strict internal modules | Cheapest to run and change at 100–100k users. Modules can be split out later without a rewrite. |
-| Hosting | **Vercel** (app and CDN) + **Supabase** (Postgres, Auth, Storage, cron) | Already in use, managed, and scales a long way. No servers to operate. |
+| Shape of the system | **Microservices** (owner decision, §16): nine independently deployable services behind one web front end, communicating via APIs and events | Each part scales, deploys and fails independently. Private journal data is isolated in its own service and database. |
+| Hosting | **Vercel** (web front end + CDN) + **Google Cloud Run** (services, scale-to-zero containers) + **Supabase** (Postgres, Auth, Storage) | Pay-per-use containers keep idle services near $0 early on. Everything is managed; no servers to patch. |
 | Database | Postgres with RLS everywhere, Supavisor pooling, PITR, read replica from 100k | One relational source of truth. RLS is the last line of defense for private content. |
 | Billing | **Stripe Checkout + Billing + Customer Portal**, prices in a `billing_plans` table | Pricing, trials and promotions change without a deploy. No card data ever touches us. |
-| Jobs | Postgres-backed queue (`pgmq`) + `pg_cron`, drained by a Vercel Cron or Supabase Edge Function worker | No extra vendor until volume needs one. |
-| Email | One transactional provider (Resend, Postmark or Amazon SES) behind a `notifications` module | SES is cheapest at scale; Resend/Postmark are easiest to start. Swappable. |
+| Events & jobs | **Google Pub/Sub** event bus + transactional outbox in each service; Cloud Scheduler for timed jobs | Services stay decoupled. No event is lost if a service is briefly down. |
+| Email | One transactional provider (Resend, Postmark or Amazon SES) behind the Notifications service | SES is cheapest at scale; Resend/Postmark are easiest to start. Swappable. |
 | Analytics | **First-party aggregates in Postgres** (daily rollups), not a paid analytics SaaS | Keeps cost per user near zero and keeps private content out of third parties. |
 | AI | None in routine flows. The current planner is rules-based and on-device. | Any AI feature needs a budget cap, per-user limits, consent and your approval. |
 
@@ -59,74 +59,108 @@ Payment fees are your largest variable cost, at 9–10% of monthly revenue. **In
 
 ---
 
-## 3. Target architecture
+## 3. Target architecture — microservices
+
+### 3.1 In plain words
+The Good Year becomes a set of small, separate programs ("services"), each responsible for one job and owning its own data. The website talks to them through one front door (the gateway). When something happens in one service, such as "subscription started" or "goal completed", it announces it on an **event bus**, and any service that cares reacts. If the notifications service is down for a minute, planning keeps working, and the missed messages are delivered when it comes back.
+
+### 3.2 Service catalog
+
+| # | Service | Owns (data) | Main jobs | Scales with | Privacy level |
+| --- | --- | --- | --- | --- | --- |
+| 1 | **Web app / gateway** (Next.js on Vercel) | No database | All screens, sign-in session, routes each request to the right service, caches public content | Page views | Passes tokens only |
+| 2 | **Identity** | `profiles`, `user_roles`, preferences, consents, journey choice | Sign-up, profile, roles, settings, account deletion and export orchestration | Sign-ups | Personal |
+| 3 | **Planning** | Plans, categories, wishlist, themes, goals, milestones, monthly/weekly plans, activities, habits, check-ins, progress snapshots | The planning engine (already written as pure code in `src/lib`), calendar, progress | Daily usage (busiest) | Personal |
+| 4 | **Journal** | Prayers, reflections, gratitude, affirmations, values answers, exercises | Private writing. Encrypted at the field level, in its own database, and never readable by admin tools | Writing volume | **Highly sensitive** |
+| 5 | **Content** | Journeys, scriptures, devotionals, translations | Serves journey content and the devotional library; mostly cached at the CDN | Reads (cheap) | Public |
+| 6 | **Billing** | Billing plans, Stripe customers, subscriptions, promotions, comp grants, Stripe event log | Checkout, Customer Portal, webhooks, entitlements ("does this person have access?") | Sign-ups and renewals | Financial metadata, no card data |
+| 7 | **Notifications** | Preferences, schedules, delivery log | Reminders, digests, celebrations; email (and later push); quiet hours per time zone | Number of users × messages | Personal (email address) |
+| 8 | **Growth** | Referral codes, referrals, partners, campaigns, attributions, share links | Referral links, invitations, partner codes, share cards, campaign tracking | Marketing activity | Opt-in only |
+| 9 | **Analytics & admin** | Daily metric rollups, cost entries, audit log | Business dashboard, support tools, audit trail | Fixed (nightly jobs) | Aggregates only, no private content |
+
+### 3.3 How the pieces fit
 
 ```mermaid
-flowchart LR
-  subgraph Client["Browser / installed PWA"]
-    UI["Presentation<br/>Next.js App Router pages & components"]
+flowchart TB
+  U["Browser / installed app"] --> WEB["Web app & gateway<br/>(Next.js on Vercel + CDN)"]
+
+  subgraph Services["Services on Google Cloud Run (scale to zero)"]
+    ID["Identity"]
+    PLAN["Planning"]
+    JRN["Journal 🔒"]
+    CON["Content"]
+    BILL["Billing"]
+    NOTE["Notifications"]
+    GROW["Growth"]
+    ADM["Analytics & admin"]
   end
 
-  subgraph Vercel["Vercel (stateless, CDN edge)"]
-    RSC["Server components & server actions"]
-    API["Route handlers /api/*<br/>(rate-limited)"]
-    WH["/api/stripe/webhook<br/>(signature-verified)"]
-    CRON["Vercel Cron → job worker"]
+  WEB -->|"REST + user token"| ID & PLAN & JRN & CON & BILL & GROW
+  WEB -->|"staff only + MFA"| ADM
+
+  BUS{{"Event bus<br/>(Google Pub/Sub)"}}
+  ID & PLAN & JRN & BILL & GROW -- "publish events" --> BUS
+  BUS -- "subscribe" --> NOTE & ADM & GROW & BILL
+
+  subgraph Data["Data (each service owns its own)"]
+    DB1[("Core Postgres (Supabase)<br/>schemas: identity, planning,<br/>billing, growth, notifications, analytics")]
+    DB2[("Journal Postgres<br/>separate database, encrypted fields")]
+    AUTH["Supabase Auth"]
   end
 
-  subgraph Modules["Application modules (src/server/*)"]
-    AUTH["auth<br/>session, roles"]
-    DOMAIN["planning domain<br/>(pure functions, already in src/lib)"]
-    DATA["data access<br/>repositories, pagination"]
-    BILL["billing<br/>plans, checkout, entitlements"]
-    NOTIF["notifications<br/>prefs, scheduling, delivery"]
-    GROW["growth<br/>referrals, campaigns, sharing"]
-    ADMIN["admin & analytics<br/>aggregates only"]
-    CONTENT["content<br/>journeys, devotionals, i18n"]
-  end
-
-  subgraph Supabase["Supabase"]
-    PG[("Postgres + RLS<br/>Supavisor pooling, PITR")]
-    SAUTH["Auth (email, Google, Apple)"]
-    STORE["Storage (images)"]
-    Q["pgmq queue + pg_cron"]
-  end
-
-  STRIPE["Stripe<br/>Checkout, Billing, Portal"]
-  MAIL["Email provider<br/>(Resend / Postmark / SES)"]
-  SENTRY["Sentry (errors)"]
-
-  UI --> RSC & API
-  RSC --> AUTH & DOMAIN & DATA & BILL & CONTENT
-  API --> AUTH & DATA & BILL & GROW & ADMIN
-  DATA --> PG
-  AUTH --> SAUTH
-  BILL --> STRIPE
-  STRIPE --> WH --> BILL
-  CRON --> Q --> NOTIF --> MAIL
-  UI -.-> STORE
-  RSC -.-> SENTRY
+  ID --> AUTH
+  ID & PLAN & BILL & GROW & NOTE & ADM --> DB1
+  JRN --> DB2
+  BILL <--> STRIPE["Stripe"]
+  NOTE --> MAIL["Email provider"]
+  CON --> CDN["CDN cache"]
 ```
 
-### Module boundaries (enforced by folder and lint rules)
+### 3.4 Rules every service follows
+- **Owns its data.** Each service has its own database schema and database login, and no service reads another's tables. Data from another service comes through its API or an event. This is what lets a service move to its own database later with no code changes elsewhere.
+- **Starts cheap, splits when needed.** At launch, eight services share one managed Postgres cluster in separate schemas. **Journal gets its own database from day one** because it holds the most private content. A service moves to a dedicated database when it trips a scaling trigger (§7).
+- **Stateless.** No service keeps user state in memory. Any copy can serve any request, so Cloud Run can add or remove copies automatically.
+- **Verifies every request.** The gateway passes the user's sign-in token. Each service checks it independently (Supabase JWT keys) and applies its own authorization. Database row-level security remains as a second lock.
+- **Talks in two ways.**
+  - Direct API calls (REST/JSON) when the user is waiting for an answer.
+  - Events when other services just need to know something happened. Each service writes outgoing events to an **outbox table** in the same transaction as its data change, and a relay publishes them. Events are never lost or sent for a change that didn't happen.
+- **Handles repeats safely.** Every event and webhook carries an id, and receivers ignore ids they've already processed.
+- **Documents its contract.** Each service publishes an OpenAPI description and event schemas in a shared `contracts` package. Contract tests in CI catch breaking changes before deploy.
+- **Fails gracefully.** Timeouts, retries with backoff, and circuit breakers on every call. If a non-essential service (Growth, Notifications, Analytics) is down, planning still works. If Billing is briefly unreachable, the last known entitlement is used for up to 24 hours.
 
-| Module | Owns | May call | Never |
-| --- | --- | --- | --- |
-| `presentation` (`src/app`, `src/components`) | Pages, UI state, forms | Server actions, `domain` (pure) | Import the service-role key, talk to Stripe |
-| `domain` (`src/lib/*` today) | Planning rules: progress, weeks, workload, recurrence, assistant | Nothing with I/O | Read env vars or make network calls |
-| `data` (`src/server/data`) | Repositories, query shapes, pagination, caching tags | Postgres (user JWT), Storage | Bypass RLS for user requests |
-| `auth` (`src/server/auth`) | Session, roles, `requireUser()`, `requireRole()` | Supabase Auth | Trust client-provided user ids |
-| `billing` (`src/server/billing`) | Plans, checkout sessions, portal, webhooks, entitlements | Stripe, `data` | Store card data. Delete user data on expiry. |
-| `notifications` (`src/server/notifications`) | Preferences, schedules, templates, delivery log | Queue, email provider | Send nonessential mail without consent |
-| `growth` (`src/server/growth`) | Referral codes, attribution, invitations, share links, campaigns | `data`, `billing` (coupons) | Expose content the user didn't choose to share |
-| `admin` (`src/server/admin`) | Metrics, user support tools, audit log | Aggregates, `audit_log` | Show journals, prayers or reflections without a justified, audited break-glass |
-| `content` (`src/content`) | Journeys, scriptures, devotionals, translations | — | Invent devotional text or attributions |
+### 3.5 Key events
 
-**Stateless services.** All requests authenticate with the Supabase JWT cookie, and no server memory is shared between requests. Vercel scales functions horizontally. Background work goes through the queue, never through in-memory timers.
+| Event | Published by | Used by |
+| --- | --- | --- |
+| `user.created` / `user.deleted` | Identity | Billing (customer), Notifications, Growth (attribution), Journal and Planning (delete data), Analytics |
+| `subscription.changed` | Billing | Identity (access flag cache), Notifications (receipts, dunning), Growth (referral reward), Analytics |
+| `goal.completed` / `milestone.completed` | Planning | Notifications (celebration), Growth (optional share card), Analytics |
+| `activity.completed` | Planning | Analytics (activity counts only) |
+| `reflection.saved` | Journal | Analytics (a count only, **never the text**) |
+| `referral.converted` | Growth | Billing (apply credit), Analytics |
+| `journey.changed` | Identity | Content cache, Notifications (wording of reminders) |
 
-**Future native apps.** iOS and Android use the same `/api/*` routes and Supabase Auth. `domain` and `content` are plain TypeScript and can be shared through a package.
+### 3.6 Code layout
+One repository (a "monorepo") keeps everything consistent while each service deploys separately:
 
----
+```
+apps/web                 Next.js front end + gateway (today's app, moved here)
+services/identity        services/planning    services/journal
+services/content         services/billing     services/notifications
+services/growth          services/analytics
+packages/domain          planning rules shared by web and Planning (today's src/lib)
+packages/content         journeys, scriptures (today's src/content)
+packages/contracts       OpenAPI specs, event schemas, generated clients
+packages/platform        auth check, logging, tracing, outbox, retry helpers
+```
+
+**Moving from today's app** (no big-bang rewrite):
+1. Move the current app into `apps/web` and the pure planning code into `packages/domain`.
+2. Build the new services (Billing, Notifications, Growth, Analytics) as services from the start.
+3. Extract Journal next, because of privacy.
+4. Then extract Planning and Identity behind the existing `Backend` interface, so the screens don't change.
+
+Each step ships on its own and keeps all tests green.
 
 ## 4. Data architecture
 
@@ -293,23 +327,28 @@ The January ×3 safety factor is built into the "design for" number at M5. Most 
 
 ## 7. Milestones: infrastructure, costs and scaling triggers
 
-Costs are **monthly estimates at 2025 list prices**, excluding Stripe fees (shown separately) and staff. Verify prices before purchasing. Revenue assumes 60% paying and a 50/50 monthly/annual mix (blended net ≈ $3.45 per payer per month).
+Costs are **monthly estimates at 2025 list prices** for the microservices design, excluding Stripe fees (shown separately) and staff. Verify prices before purchasing. Revenue assumes 60% paying and a 50/50 monthly/annual mix (blended net ≈ $3.45 per payer per month).
 
 | | M1 · 100 | M2 · 1k | M3 · 10k | M4 · 100k | M5 · 1M paying |
 | --- | --- | --- | --- | --- | --- |
-| **App hosting** | Vercel Pro $20 | Vercel Pro $20 | Vercel Pro $20 + usage ≈ $40 | Pro + usage ≈ $150–400 | Enterprise (quote) ≈ $2–5k, or move the API to containers |
-| **Database** | Supabase Pro $25 (Micro) | Pro $25 | Pro + Small/Medium compute ≈ $40–85 + PITR $100 | Large/XL compute $110–210 + read replica ≈ $110–210 + PITR $100–200 + disk ≈ $50 | 8XL–16XL ($1.9k–3.7k) + 1–2 replicas + PITR + ~2 TB disk ≈ $5–9k; evaluate Supabase Enterprise or Aurora |
-| **Email** | Free tier (≤3k/mo) | Free–$20 | $20–90 (50–100k/mo) | SES ≈ $100 (1M/mo) + dedicated IP $25 | SES ≈ $1,000 (10M/mo) |
-| **Errors / monitoring** | Sentry free | Sentry free | Sentry Team $26 | $80–200 | $500–1,500 |
-| **Rate limiting / cache** | Built-in | Built-in | Upstash free–$10 | $20–60 | $200–500 |
-| **Other** (domain, backups export, status page) | $5 | $5 | $20 | $50 | $300 |
-| **Total infra / month** | **≈ $50** | **≈ $70** | **≈ $250–350** | **≈ $1–1.8k** | **≈ $10–20k** |
+| **Web front end** (Vercel) | Pro $20 | Pro $20 | Pro + usage ≈ $40 | ≈ $150–400 | Enterprise (quote) ≈ $2–5k |
+| **Services** (Cloud Run, 8 services) | ≈ $10–40 (mostly free tier; 1 warm copy of Planning) | ≈ $40–80 | ≈ $150–300 | ≈ $1–2k | ≈ $8–15k |
+| **Event bus + scheduler** (Pub/Sub) | Free tier | Free tier | ≈ $5–15 | ≈ $50–150 | ≈ $500–1,500 |
+| **Databases** | Core Supabase Pro $25 + Journal project $10–25 | ≈ $35–50 | ≈ $150–250 incl. PITR | ≈ $800–1,500 (bigger compute, replica, PITR, Journal on its own compute) | ≈ $8–14k (dedicated clusters for Planning and Journal, replicas) |
+| **Email** | Free tier | Free–$20 | $20–90 | SES ≈ $125 | SES ≈ $1,000 |
+| **Monitoring & tracing** (Sentry + Grafana Cloud/OpenTelemetry) | Free tiers | Free tiers | ≈ $50–100 | ≈ $300–600 | ≈ $2–4k |
+| **Secrets, gateway, rate limits, other** | ≈ $5–10 | ≈ $10 | ≈ $30–50 | ≈ $100–200 | ≈ $1–2k |
+| **Total infra / month** | **≈ $100–150** | **≈ $150–250** | **≈ $450–850** | **≈ $2.5–5k** | **≈ $22–43k** |
+| Monolith design, for comparison | ≈ $50 | ≈ $70 | ≈ $250–350 | ≈ $1–1.8k | ≈ $10–20k |
 | Est. paying users | 60 | 600 | 6,000 | 60,000 | 1,000,000 |
 | Net revenue / month | ≈ $210 | ≈ $2.1k | ≈ $21k | ≈ $207k | ≈ $3.45M |
-| Infra as % of net | ~24% | ~3% | ~1.5% | ~0.7% | ~0.5% |
+| Infra as % of net | ~50–70% | ~7–12% | ~2–4% | ~1.2–2.4% | ~0.6–1.2% |
+
+Microservices roughly **double infrastructure cost at every stage** and add engineering and operations time (more deploys, monitoring and on-call). Infrastructure still stays a small share of revenue from about 1,000 users onward. The expensive stretch is the first few hundred customers.
 
 **Scaling triggers** (move to the next column when any of these holds for 7 days):
-- Database CPU over 60% at peak, or p95 query over 100 ms on hot queries
+- Database CPU over 60% at peak, or p95 query over 100 ms on hot queries (also the trigger to give that service its own database)
+- A service uses over 70% of its Cloud Run instance limit, or its p95 latency is over 300 ms
 - Active connections over 70% of the pool
 - Database size over 70% of the plan
 - API p95 over 400 ms
@@ -429,13 +468,15 @@ Aggregates only, computed nightly into `metrics_daily` (plus live counts where c
 
 | Environment | App | Database | Stripe | Email |
 | --- | --- | --- | --- | --- |
-| Local | `npm run dev` (Demo Mode or local Supabase via `supabase start`) | Docker Postgres | test mode | console / Mailpit |
-| Staging | Vercel preview + `staging` branch | Separate Supabase project | **test mode** | sandbox domain |
-| Production | Vercel production | Supabase production (PITR) | test mode → **live only after 🔒 approval** | verified domain |
+| Local | `docker compose up` (all services + Pub/Sub emulator) or `npm run dev` for the web app alone | Docker Postgres | test mode | console / Mailpit |
+| Staging | Vercel preview + Cloud Run staging project | Separate Supabase projects | **test mode** | sandbox domain |
+| Production | Vercel production + Cloud Run production project | Supabase production (PITR) | test mode → **live only after 🔒 approval** | verified domain |
 
-- **CI (GitHub Actions):** install → typecheck → unit tests → build → Playwright e2e → `supabase db lint` + an RLS-enabled check → migration dry run on a throwaway database → deploy preview. Protected `main` requires green checks.
+- **CI (GitHub Actions):** builds and tests **only the services a change touches** (Turborepo). Steps: typecheck → unit tests → contract tests against `packages/contracts` → container build and vulnerability scan → per-service migration dry run → Playwright e2e against the full stack in Docker → deploy previews. Protected `main` requires green checks.
+- **Per-service deploys:** each service has its own container image, version and migrations. A change to Billing never redeploys Planning. Cloud Run sends a small share of traffic to a new version first (canary), then shifts the rest.
+- **Tracing:** OpenTelemetry traces follow one request across the gateway, services and events, so a slow or failed step is visible end to end.
 - **CD:** Vercel deploys previews per PR. Production deploys on merge to `main`. Migrations run in CI against staging automatically and against production with a manual approval step.
-- **Rollback:** Vercel instant rollback for the app. Database migrations are forward-only and backward-compatible (expand → migrate → contract), so the previous app version keeps working. PITR is the last resort.
+- **Rollback:** Vercel instant rollback for the web app; Cloud Run reverts a service to its previous revision in one command. Database migrations are forward-only and backward-compatible (expand → migrate → contract), so the previous app version keeps working. PITR is the last resort.
 - **Monitoring:** Sentry (errors, performance), Vercel analytics (Web Vitals), Supabase reports and alerts, uptime checks, Stripe webhook failure alerts.
 - **Disaster recovery runbook:** restore PITR to a new project → point env vars → verify RLS suite → reopen. Rehearse quarterly.
 
@@ -446,14 +487,15 @@ Aggregates only, computed nightly into `metrics_daily` (plus live counts where c
 | Phase | Scope | Acceptance criteria |
 | --- | --- | --- |
 | **P0 · MVP** (done) | Planning engine, journeys, branding, tests | 28 unit + 6 e2e tests green; acceptance criteria in README |
-| **P1 · Production foundation** | Staging/prod Supabase projects 🔒, Vercel project 🔒, CI pipeline, Sentry, `src/server/*` modules, server actions for writes, route-scoped queries + pagination, email verification / reset / Google + Apple OAuth, roles + audit log, rate limits, CSP, Storage for images, Demo Mode dev-only | No page loads more than its screen needs (Home ≤ 1 month of activities). All writes pass server authorization. RLS suite green in CI. Lighthouse mobile ≥ 90 on Home. Zero high findings in a security review. |
-| **P2 · Billing (test mode)** | `billing_plans`, Checkout, Portal, webhooks + idempotency, entitlements, 7-day trial, promo codes, comp grants, referral discounts, paywall that never deletes data | A user can trial, subscribe monthly or annually, switch, cancel and resubscribe in Stripe test mode. A failed card enters `past_due` with grace. Duplicate webhooks don't double-apply. Price and trial changes need no deploy. |
-| **P3 · Notifications & retention** | Provider 🔒, queue + cron, preferences UI, digests, weekly review, monthly planning, celebrations, carry-forward wizard | Each type can be turned off. Sends are idempotent per user per period. Quiet hours respected per time zone. Marketing mail only with consent. |
-| **P4 · Growth** | Referral links and attribution, partners, invitations, share cards, landing pages, SEO, campaigns | A referred sign-up is attributed and rewarded after first payment. A share link shows only opted-in fields and can be revoked. Marketing pages score ≥ 95 SEO in Lighthouse. |
-| **P5 · Admin & analytics** | `/admin` with MFA, metrics with definitions, `metrics_daily`, cost entries, budget alerts | Every metric shows its definition and source. Unavailable metrics say so. No private content visible. Every admin action is audited. |
+| **P1 · Platform & foundation** | Monorepo (`apps/web`, `packages/domain`, `packages/content`, `packages/contracts`, `packages/platform`), Google Cloud project 🔒, Pub/Sub + outbox relay, OpenTelemetry tracing, staging/prod Supabase projects 🔒, Vercel project 🔒, CI pipeline, Sentry, server actions for writes, route-scoped queries + pagination, email verification / reset / Google + Apple OAuth, roles + audit log, rate limits, CSP, Storage for images, Demo Mode dev-only | The web app runs from the monorepo with all existing tests green. A sample event travels service → bus → service with a trace visible end to end. No page loads more than its screen needs (Home ≤ 1 month of activities). All writes pass server authorization. RLS suite green in CI. Lighthouse mobile ≥ 90 on Home. Zero high findings in a security review. |
+| **P2 · Billing service (test mode)** | Billing as its own service: `billing_plans`, Checkout, Portal, webhooks + idempotency, entitlements, 7-day trial, promo codes, comp grants, referral discounts, paywall that never deletes data | A user can trial, subscribe monthly or annually, switch, cancel and resubscribe in Stripe test mode. A failed card enters `past_due` with grace. Duplicate webhooks don't double-apply. Price and trial changes need no deploy. |
+| **P3 · Notifications service & Journal extraction** | Notifications as its own service; Journal moved to its own service and database with field encryption; provider 🔒, queue + cron, preferences UI, digests, weekly review, monthly planning, celebrations, carry-forward wizard | Journal content is unreadable without the Journal service and never appears in logs or events. Each type can be turned off. Sends are idempotent per user per period. Quiet hours respected per time zone. Marketing mail only with consent. |
+| **P4 · Growth service** | Referral links and attribution, partners, invitations, share cards, landing pages, SEO, campaigns | A referred sign-up is attributed and rewarded after first payment. A share link shows only opted-in fields and can be revoked. Marketing pages score ≥ 95 SEO in Lighthouse. |
+| **P5 · Analytics & admin service; Planning + Identity extraction** | `/admin` with MFA, metrics with definitions, `metrics_daily`, cost entries, budget alerts | The web app reads all planning data through the Planning service, and no service reads another's tables. Every metric shows its definition and source. Unavailable metrics say so. No private content visible. Every admin action is audited. |
 | **P6 · Global & scale** | i18n, regional prices, performance budget, load tests per §9, read replica, partition review | January spike test passes at the M4 design load. JS budget met. A second locale ships with no code changes outside catalogs. |
 
 ## 15. Approvals needed from you 🔒
+0. Google Cloud account for the services (Cloud Run, Pub/Sub, Secret Manager), with budget alerts set before anything runs.
 1. Create the paid accounts: Vercel Pro, Supabase Pro (staging + production), email provider, Sentry, domain.
 2. Stripe account setup (business details, tax settings), and later the switch from test mode to **live mode**.
 3. Final pricing confirmation ($5 / $29.99, 7-day trial, card required for trial: yes/no).
@@ -461,3 +503,22 @@ Aggregates only, computed nightly into `metrics_daily` (plus live counts where c
 5. Data-retention policy for long-inactive accounts.
 6. Whether to offer Google and Apple sign-in at launch.
 7. Any AI features in the future (with budget caps).
+
+---
+
+## 16. Decision record: microservices
+
+- **Decision:** build The Good Year as microservices (owner's decision, 30 Nov 2026), replacing the earlier modular-monolith recommendation.
+- **Why:** independent scaling and deployment per area, failures contained to one service, and the strongest possible isolation for private journal content.
+- **Tradeoffs accepted:**
+  - About 2× infrastructure cost at every milestone (§7).
+  - More engineering and operations work: monitoring, tracing, contracts, on-call.
+  - Slower feature work early on.
+- **How we keep it affordable:**
+  - Scale-to-zero hosting, so idle services cost almost nothing.
+  - Shared database cluster with one schema per service until a service needs its own.
+  - One repository with shared tooling.
+  - Free tiers wherever possible.
+  - Budget alerts set before launch.
+- **What doesn't change:** the user experience, branding, the two journeys, the data model's meaning, pricing, privacy rules, and every acceptance test.
+
