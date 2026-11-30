@@ -1,0 +1,102 @@
+# The Good Year · Begin with God
+
+**Speak Life. Discover Purpose. Take Action.**
+
+A faith-based annual life-planning app built from *The Good Year* planner. It walks you from dreaming to doing:
+
+**Dream → Organize → Prioritize → Plan → Execute → Reflect & Grow**
+
+Annual vision → Themes → Goals → Monthly milestones → Weekly activities → Daily tasks. Every activity can be traced back to a goal for the year.
+
+## What's included (MVP)
+
+| Area | What you can do |
+| --- | --- |
+| Onboarding | Name, any planning year, vision, word of the year, scripture of the year, "what would make this a good year", focus areas. Every question can be skipped; progress is saved so you can finish later. |
+| My Wishlist | Personal / Relationships / Career with the planner's sub-categories, custom categories and life areas, unlimited items, notes, inspiration images (upload or link), drag-to-reorder, move between categories, brainstorming prompts, one-tap "Make it a goal". |
+| My Goals | Every field in the PRD (why, outcome, success criteria, target date, effort, cost, resources, dependencies, priority, status, scripture, prayer, partner…), measurable / milestone / qualitative progress, milestones, activities, linked prayers. |
+| Choose Your Focus | Drag goals between Must / Important / Nice / Later (or use the move menu and ↑↓ buttons), guided focus questions, optional weighted priority score with suggestions you can accept or ignore. |
+| Themes | Custom themes (many-to-many with goals), suggestions from wishlist text, progress by theme. |
+| Annual Plan | 12-month board with an unassigned tray, drag-and-drop, primary ★ + supporting goals, multi-month goals, month themes, workload meter and overload warnings, dependency warnings, defer to next year. |
+| Build My Good Year | Collects hours/week, budget, commitments, important dates, pace and priorities, then shows a **preview** (quarters, months, milestones, first weekly activities, priority/theme suggestions, realism warnings). Accept, edit, reject or regenerate — nothing saves until you apply. Runs on-device; no AI or network needed. |
+| Monthly & weekly | Theme, primary/supporting goals, milestones, why it matters, scripture, prayer, accountability check-in, mini calendar, progress, Reflect & Reset. Weeks are real Monday–Sunday dates with focus, outcome, priorities, suggested activities (preview first), reminders, reflection and progress. |
+| Activities & calendar | One-time and recurring (daily/weekly/monthly) activities, subtasks, priority, duration, notes; month / week / day / filterable list views; drag-to-reschedule with a menu alternative; reschedule / defer / let go — incomplete work never marks a goal as failed. |
+| Progress | Annual, monthly and weekly progress; goal achievement shown separately from activity completion; progress by category and theme. |
+| Begin with God | Today, devotional library (content-managed), prayer journal with answered prayers, gratitude journal, affirmations, scripture reflections, spiritual-growth goals, accountability circle with check-ins. |
+| Reflections | Weekly, monthly, quarterly and Year in Review prompts; review unfinished goals (continue, reschedule, revise, carry forward, release). |
+| Reminders | Gentle in-app reminders for activities, deadlines, weekly/monthly planning, devotional, check-ins and reflection — each configurable. |
+| Settings | Name, time zone, light/dark/system, reminders, multiple years, sample-data year, JSON export, print, sign out, delete account. |
+
+## Quick start (Demo Mode — no setup)
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Open http://localhost:3000, create an account, and choose **Explore with sample data** to see a full year, or **Start my plan** to begin fresh.
+
+Without Supabase variables the app runs in **Demo Mode**: accounts and data are stored in this browser's `localStorage` (passwords are salted and hashed, each account has its own namespace). It's ideal for trying the app and for tests, but it is not a security boundary and does not sync across devices.
+
+## Connecting Supabase (real accounts)
+
+1. Create a project at [supabase.com](https://supabase.com).
+2. Copy `.env.example` to `.env.local` and fill in:
+
+   | Variable | Where | Notes |
+   | --- | --- | --- |
+   | `NEXT_PUBLIC_SUPABASE_URL` | Project Settings → API | Public |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Project Settings → API | Public; safe in the browser because of RLS |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Project Settings → API | **Server-only.** Used by account deletion (`/api/account`) and `scripts/verify-rls.mjs`. Never prefix with `NEXT_PUBLIC_`. |
+
+3. Apply the migration and seed (choose one):
+   - **Supabase CLI:** `supabase link --project-ref <ref>` then `supabase db push`, then run `supabase/seed.sql` in the SQL editor.
+   - **Dashboard:** paste `supabase/migrations/20261130000001_initial_schema.sql`, then `supabase/seed.sql`, into the SQL editor and run them.
+4. Under Authentication → Providers, keep Email enabled. If "Confirm email" is on, users confirm before their first sign-in.
+5. Verify data isolation against your project:
+
+   ```bash
+   npm run verify:rls
+   ```
+
+## Testing
+
+```bash
+npm test
+```
+
+Unit tests (Vitest) cover dates/weeks and time zones, progress math, recurrence, prioritization, wishlist → goal conversion, roadmap moves, workload warnings, dependencies, demo data integrity and the planning assistant.
+
+```bash
+npm run build && npm run test:e2e
+```
+
+End-to-end tests (Playwright, desktop + mobile viewports) walk the MVP acceptance criteria: sign up, onboarding, 20 wishlist items, convert to goals, themes, priorities, milestones, month moves, scheduling and completing activities, reflections, sign out/in persistence, and isolation between two users.
+
+```bash
+npm run typecheck
+```
+
+## Deployment
+
+The app is a standard Next.js 15 app (App Router). On Vercel (or any Node host): set the three environment variables above, build with `npm run build`, start with `npm start`. Run migrations against production before deploying a new version. The app is an installable PWA (manifest + a minimal service worker that caches the app shell, never your data).
+
+## Project structure
+
+```
+src/app/                 Routes (see docs/IMPLEMENTATION.md for the full map)
+src/components/          UI kit, activity rows/editor, sortable lists, goal cards, reflection forms
+src/lib/                 types, store (optimistic autosave), backends (Supabase + local), domain logic
+src/content/             Planner methodology, KJV scriptures from the planner, devotional registry
+supabase/                Migration (schema + RLS) and seed
+tests/unit, tests/e2e    Vitest and Playwright suites
+scripts/verify-rls.mjs   Live RLS isolation check
+docs/                    Implementation plan, data model, assumptions, content guide
+```
+
+## Adding devotionals
+
+See [docs/CONTENT.md](docs/CONTENT.md). The library ships empty on purpose: only the author's original manuscripts should be added, and no content is invented or attributed to the author.
