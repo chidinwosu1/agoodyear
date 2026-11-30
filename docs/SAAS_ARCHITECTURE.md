@@ -461,3 +461,15 @@ Aggregates only, computed nightly into `metrics_daily` (plus live counts where c
 5. Data-retention policy for long-inactive accounts.
 6. Whether to offer Google and Apple sign-in at launch.
 7. Any AI features in the future (with budget caps).
+
+---
+
+## 16. Decision record: modular monolith
+
+- **Decision:** build The Good Year as a **modular monolith**: one app with strictly separated internal modules (owner's decision, 30 Nov 2026).
+- **Alternative considered:** microservices, with nine separate services, an event bus, and a separate journal database. It was rejected for now because it roughly doubles infrastructure cost at every milestone (≈ $100–150 vs ≈ $50 per month at 100 users; ≈ $22–43k vs ≈ $10–20k at 1M paying) and adds significant engineering and operations work, with no scaling benefit this product needs before very large scale.
+- **Keeping the door open:**
+  - Module boundaries (§3) are enforced from the start: billing, notifications, growth, admin and journal code live in their own modules with their own data access.
+  - Modules communicate through clear interfaces, not each other's tables.
+  - Any one module (most likely Notifications or Journal) can later move into its own service without rewriting the rest, if a scaling trigger in §7 calls for it.
+- **Privacy note:** journal content (prayers, reflections) stays under row-level security and is never exposed to admin tools, logs or analytics (§8). Field-level encryption is planned from the 100k milestone.
