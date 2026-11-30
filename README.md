@@ -2,7 +2,14 @@
 
 **Speak Life. Discover Purpose. Take Action.**
 
-A faith-based annual life-planning app built from *The Good Year* planner. It walks you from dreaming to doing:
+An annual life-planning app built from *The Good Year* planner, with two guided journeys on one planning engine:
+
+- **The Faith Journey — Begin with God:** Scripture, prayer, devotionals and spiritual reflection.
+- **The Purpose Journey — Begin with Intention:** personal values, self-discovery, intentional living and personal growth.
+
+Users choose a journey during onboarding and can switch at any time without losing anything. Journeys are content files (`src/content/journeys`), so a new guided experience is one new file.
+
+It walks you from dreaming to doing:
 
 **Dream → Organize → Prioritize → Plan → Execute → Reflect & Grow**
 
@@ -96,6 +103,10 @@ tests/unit, tests/e2e    Vitest and Playwright suites
 scripts/verify-rls.mjs   Live RLS isolation check
 docs/                    Implementation plan, data model, assumptions, content guide
 ```
+
+## Commercial roadmap
+
+The plan for turning this into a subscription SaaS — target architecture, data model (ERD), Stripe billing, costs and scaling triggers per milestone (100 → 1M paying subscribers), security, performance targets, and a phased roadmap with acceptance criteria — is in [docs/SAAS_ARCHITECTURE.md](docs/SAAS_ARCHITECTURE.md). Nothing paid is provisioned and Stripe stays in test mode until approved.
 
 ## Adding devotionals
 
