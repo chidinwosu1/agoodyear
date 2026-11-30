@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
@@ -21,7 +22,14 @@ export default function LoginPage() {
   // Until the page is interactive, block submission so the browser never falls back to a native GET submit
   // (which would put the email and password in the address bar).
   const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    setReady(true);
+    if (new URLSearchParams(location.search).get("verified") === "1") {
+      setMode("signin");
+      setNotice("Your email is confirmed. Sign in to begin your good year.");
+    }
+  }, []);
 
   useEffect(() => {
     if (phase === "ready") router.replace("/");
@@ -38,7 +46,9 @@ export default function LoginPage() {
       if (mode === "signup") await signUp(email, password, name);
       else await signIn(email, password);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+      const msg = err instanceof Error ? err.message : "Something went wrong. Please try again.";
+      if (/confirm your email/i.test(msg)) { setNotice(`We sent a confirmation link to ${email}. Open it to finish creating your planner.`); setMode("signin"); }
+      else setError(msg);
     } finally {
       setBusy(false);
     }
@@ -84,8 +94,9 @@ export default function LoginPage() {
             <div>
               <label htmlFor="password" className="mb-1.5 block text-sm font-medium">Password</label>
               <input id="password" type="password" className="field" autoComplete={mode === "signup" ? "new-password" : "current-password"} required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} aria-describedby="pw-hint" />
-              <p id="pw-hint" className="mt-1 text-xs text-muted">At least 8 characters.</p>
+              <p id="pw-hint" className="mt-1 flex justify-between text-xs text-muted"><span>At least 8 characters.</span>{mode === "signin" && <Link href="/forgot-password" className="text-gold-ink underline">Forgot password?</Link>}</p>
             </div>
+            {notice && <p role="status" className="rounded-md border border-tan bg-tan-soft px-3 py-2 text-sm">{notice}</p>}
             {error && <p role="alert" className="rounded-xl bg-blush-soft px-3 py-2 text-sm text-danger">{error}</p>}
             <Button type="submit" variant="primary" className="w-full" disabled={busy || !ready}>{busy ? "One moment…" : mode === "signup" ? "Create my planner" : "Sign in"}</Button>
           </form>
