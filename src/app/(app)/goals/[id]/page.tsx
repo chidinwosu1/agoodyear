@@ -57,7 +57,7 @@ function GoalDetail({ goal, onDeleted }: { goal: Goal; onDeleted: () => void }) 
     <div className="space-y-6">
       <Link href="/goals" className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"><ArrowLeft size={14} /> All goals</Link>
 
-      <header className="rounded-[2rem] border border-line bg-surface p-6 shadow-card sm:p-8">
+      <header className="rounded-2xl border border-line bg-surface p-6 shadow-card sm:p-8">
         <p className="eyebrow text-gold-ink">Annual goal{themeIds.length ? ` · ${data.themes.find((t) => t.id === themeIds[0])?.name}` : ""}</p>
         <AutoField label="Goal title" hideLabel value={goal.title} onSave={(v) => set({ title: v.trim() })} required inputClassName="!border-transparent !bg-transparent !px-0 display !text-4xl sm:!text-5xl hover:!border-line focus:!border-gold" />
         <div className="mt-4 flex flex-wrap items-center gap-3">

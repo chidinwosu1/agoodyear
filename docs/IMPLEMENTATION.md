@@ -7,7 +7,7 @@ The repository was empty. The planner PDF (107 pages, 2027 edition) has this str
 | Planner pages | App feature |
 | --- | --- |
 | "Your Good Year Begins Here" / Heart of this planner | Onboarding welcome, encouraging copy ("progress matters more than perfection") |
-| The Wishlist: Personal / Relationship / Career goals | My Wishlist with the same three areas and sub-prompts |
+| The Wishlist: Personal / Relationship / Career goals | My Wishlist, reorganized into five life areas (Spiritual, Physical, Relational, Financial, Career) with prompts for each |
 | Prioritize Your Wishlist (Top priorities / Later) | Choose Your Focus priority groups |
 | Choose Your Focus (Why / Require / Say no to) | Focus questions on each goal |
 | Your Accountability Circle | Faith → Accountability circle |

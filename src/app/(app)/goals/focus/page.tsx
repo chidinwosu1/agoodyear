@@ -124,7 +124,7 @@ export default function FocusPage() {
 function Column({ col, ids, byId, onSelect, selected, onMove, onNudge }: { col: { key: Col; label: string; hint: string }; ids: string[]; byId: Map<string, Goal>; onSelect: (id: string) => void; selected: string | null; onMove: (id: string, to: Col) => void; onNudge: (id: string, d: -1 | 1) => void }) {
   const { setNodeRef, isOver } = useDroppable({ id: col.key });
   return (
-    <section aria-labelledby={`col-${col.key}`} className={cx("flex min-h-48 flex-col rounded-3xl border bg-surface p-4 transition", isOver ? "border-gold" : "border-line", col.key === "must" && "bg-gold-soft/30")}>
+    <section aria-labelledby={`col-${col.key}`} className={cx("flex min-h-48 flex-col rounded-2xl border bg-surface p-4 transition", isOver ? "border-gold" : "border-line", col.key === "must" && "bg-gold-soft/30")}>
       <h2 id={`col-${col.key}`} className="eyebrow !text-[0.75rem]">{col.label} <span className="text-muted">· {ids.length}</span></h2>
       <p className="mb-3 text-xs text-muted">{col.hint}</p>
       <SortableContext id={col.key} items={ids} strategy={verticalListSortingStrategy}>

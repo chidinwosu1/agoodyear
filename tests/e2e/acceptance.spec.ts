@@ -10,6 +10,7 @@ const PASSWORD = "faithful-steps-1";
 
 async function signUp(page: Page, name: string, email: string) {
   await page.goto("/login");
+  await expect(page.getByRole("button", { name: "Create my planner" })).toBeEnabled(); // page is interactive
   await page.getByLabel("First name").fill(name);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
@@ -19,6 +20,7 @@ async function signUp(page: Page, name: string, email: string) {
 
 async function signIn(page: Page, email: string) {
   await page.goto("/login");
+  await expect(page.getByRole("button", { name: "Create my planner" })).toBeEnabled();
   await page.getByRole("tab", { name: "Sign in" }).click();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
@@ -48,40 +50,31 @@ test("a user can plan, execute and reflect on a whole year — and their data st
   await page.getByRole("button", { name: /Write the vision/ }).click();
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByRole("button", { name: "Skip" }).click(); // skipping is allowed
-  await page.getByRole("button", { name: "Financial goals" }).click();
+  await page.getByRole("button", { name: "Saving", exact: true }).click();
   await page.getByRole("button", { name: /Start dreaming/ }).click();
   await page.waitForURL("**/wishlist");
 
   // ── Enter at least 20 wishlist items ──
-  const dreams: [string, string][] = [
-    ["General personal dreams", "Save $10,000"], ["Spiritual growth", "Pray every morning"], ["Spiritual growth", "Read the whole Bible"],
-    ["Health and wellness", "Run a 5K"], ["Health and wellness", "Sleep 7 hours"], ["Financial goals", "Pay off my credit card"],
-    ["Travel and experiences", "Visit Ghana"], ["Education and personal development", "Read 12 books"], ["Home and lifestyle", "Create a prayer corner"],
-    ["Home and lifestyle", "Declutter my closet"], ["Spiritual growth", "Join a small group"], ["Health and wellness", "Cook at home more"],
-    ["Financial goals", "Build an emergency fund"], ["Travel and experiences", "Take a sabbath retreat"], ["Education and personal development", "Learn Spanish"],
+  const areas: [string, [string, string][]][] = [
+    ["Spiritual", [["General spiritual dreams", "Grow closer to God"], ["Prayer and devotion", "Pray every morning"], ["Bible study", "Read the whole Bible"], ["Church and worship", "Join a small group"]]],
+    ["Physical", [["Fitness", "Run a 5K"], ["Rest and restoration", "Sleep 7 hours"], ["Nutrition", "Cook at home more"], ["Rest and restoration", "Take a sabbath retreat"]]],
+    ["Relational", [["Family", "Call my parents weekly"], ["Friendships", "Host a game night"], ["Mentorship", "Find a mentor"], ["Community", "Serve at the food pantry"]]],
+    ["Financial", [["Saving", "Save $10,000"], ["Debt freedom", "Pay off my credit card"], ["Giving", "Give 10% faithfully"], ["Saving", "Build an emergency fund"]]],
+    ["Career", [["Career advancement", "Get promoted"], ["Business and entrepreneurship", "Start a business"], ["Learning and skills", "Read 12 books"], ["Learning and skills", "Learn Spanish"]]],
   ];
-  for (const [section, title] of dreams) {
-    const box = page.getByRole("textbox", { name: `Add to ${section}` });
-    await box.fill(title);
-    await box.press("Enter");
-  }
-  await page.getByRole("tab", { name: "Relationships" }).click();
-  for (const title of ["Call my parents weekly", "Host a game night", "Find a mentor"]) {
-    const box = page.getByRole("textbox", { name: "Add to Friendships" });
-    await box.fill(title);
-    await box.press("Enter");
-  }
-  await page.getByRole("tab", { name: "Career" }).click();
-  for (const title of ["Get promoted", "Start a business"]) {
-    const box = page.getByRole("textbox", { name: "Add to Career advancement" });
-    await box.fill(title);
-    await box.press("Enter");
+  for (const [area, items] of areas) {
+    await page.getByRole("tab", { name: area }).click();
+    for (const [section, title] of items) {
+      const box = page.getByRole("textbox", { name: `Add to ${section}` });
+      await box.fill(title);
+      await box.press("Enter");
+    }
   }
   await expect(page.getByText("20 dreams")).toBeVisible();
 
   // ── Convert wishlist items into goals without re-entering information ──
   await page.getByRole("button", { name: 'Make "Get promoted" a goal' }).click();
-  await page.getByRole("tab", { name: "Personal" }).click();
+  await page.getByRole("tab", { name: "Financial" }).click();
   await page.getByRole("button", { name: 'Make "Save $10,000" a goal' }).click();
   await expect(page.getByText("2 became goals")).toBeVisible();
   await settle(page);

@@ -1,7 +1,7 @@
 // Minimal service worker: caches the app shell for faster loads and offline viewing of visited pages.
 // Data is never cached here — it lives in Supabase (or this browser's storage in Demo Mode).
-const CACHE = "goodyear-shell-v1";
-self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/manifest.webmanifest", "/icons/icon.svg"]))); });
+const CACHE = "goodyear-shell-v2";
+self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/manifest.webmanifest", "/icons/icon-192.png"]))); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);

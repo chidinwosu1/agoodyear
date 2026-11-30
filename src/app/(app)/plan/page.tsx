@@ -11,6 +11,7 @@ import { goalProgress } from "@/lib/progress";
 import { useFocusMonth } from "@/lib/hooks";
 import { MONTH_NAMES } from "@/content/planner";
 import type { Goal } from "@/lib/types";
+import { MONTH_ACCENTS } from "@/components/app-shell";
 import { Button, Card, cx, IconButton, LinkButton, PageHeader, ScriptureQuote } from "@/components/ui";
 
 const UNASSIGNED = "unassigned";
@@ -87,7 +88,7 @@ export default function AnnualPlanPage() {
 function UnassignedTray({ goals }: { goals: Goal[] }) {
   const { setNodeRef, isOver } = useDroppable({ id: UNASSIGNED });
   return (
-    <section ref={setNodeRef} aria-labelledby="unassigned-h" className={cx("rounded-3xl border border-dashed p-4 transition", isOver ? "border-gold bg-gold-soft/30" : "border-line bg-surface-2/40")}>
+    <section ref={setNodeRef} aria-labelledby="unassigned-h" className={cx("rounded-2xl border border-dashed p-4 transition", isOver ? "border-gold bg-gold-soft/30" : "border-line bg-surface-2/40")}>
       <h2 id="unassigned-h" className="eyebrow !text-[0.75rem]">Unassigned goals · {goals.length}</h2>
       <p className="mb-3 text-xs text-muted">Drag a goal onto a month, or use its menu. Drop a goal here to take it off the roadmap.</p>
       {goals.length === 0 ? <p className="text-sm text-muted">Every active goal has a home on your roadmap.</p> : (
@@ -113,7 +114,7 @@ function MonthCard({ month, current, goalsById }: { month: number; current: bool
   }
 
   return (
-    <li ref={setNodeRef} aria-label={MONTH_NAMES[month - 1]} className={cx("flex min-w-0 flex-col rounded-3xl border bg-surface p-4 shadow-card transition", isOver ? "border-gold ring-2 ring-gold/30" : current ? "border-gold/70" : "border-line")}>
+    <li ref={setNodeRef} aria-label={MONTH_NAMES[month - 1]} style={{ borderTop: `5px solid var(${MONTH_ACCENTS[(month - 1) % MONTH_ACCENTS.length]})` }} className={cx("flex min-w-0 flex-col rounded-2xl border bg-surface p-4 shadow-card transition", isOver ? "border-gold ring-2 ring-gold/30" : current ? "border-gold/70" : "border-line")}>
       <div className="flex items-center justify-between">
         <h2 className="eyebrow !text-[0.75rem] !text-ink">{MONTH_NAMES[month - 1]}{current && <span className="ml-2 text-gold-ink">· Now</span>}</h2>
         <Link href={`/plan/${month}`} className="inline-flex items-center gap-1 text-xs text-gold-ink hover:underline">Open <ArrowRight size={12} /></Link>

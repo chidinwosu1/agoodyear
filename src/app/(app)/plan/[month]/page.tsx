@@ -15,6 +15,7 @@ import { MONTHLY_EXTRA_PROMPTS, MONTH_NAMES, REFLECTION_PROMPTS, REFLECTION_SETS
 import { PLANNER_SCRIPTURES, findScripture, suggestedMonthlyScripture, suggestedWeeklyScripture } from "@/content/scriptures";
 import type { MonthlyPlan } from "@/lib/types";
 import { ActivityRow, HabitRow, useActivityEditor } from "@/components/activities";
+import { railStyle } from "@/components/app-shell";
 import { ReflectionForm } from "@/components/reflection-form";
 import { AutoField, Badge, Button, Card, Check, cx, EmptyState, IconButton, Modal, PageHeader, ProgressBar, ScriptureQuote, SectionTitle, SelectField } from "@/components/ui";
 
@@ -62,7 +63,7 @@ function MonthWorkspace() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" style={railStyle(month)}>
       <div className="flex items-center justify-between">
         <Link href="/plan" className="text-sm text-muted hover:text-ink">← Annual plan</Link>
         <div className="flex gap-1">
@@ -70,7 +71,7 @@ function MonthWorkspace() {
           <IconButton label="Next month" disabled={month === 12} onClick={() => router.push(`/plan/${month + 1}`)} className="disabled:opacity-30"><ChevronRight size={18} /></IconButton>
         </div>
       </div>
-      <PageHeader eyebrow={`The Good Year · ${year}`} title={<>{MONTH_NAMES[month - 1]} <span className="text-muted">/ Monthly Focus</span></>} subtitle="One theme. One clear goal. A practical plan for progress." />
+      <PageHeader title={<>{MONTH_NAMES[month - 1]} <span className="font-semibold text-muted">/ Monthly Focus</span></>} subtitle="One theme. One clear goal. A practical plan for progress." />
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-6">

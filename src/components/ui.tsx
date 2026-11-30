@@ -3,6 +3,7 @@
 import { forwardRef, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
+import { useStore } from "@/lib/store";
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
@@ -26,7 +27,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
         ref={ref}
         type={type}
         className={cx(
-          "inline-flex items-center justify-center gap-2 rounded-full font-medium transition disabled:opacity-50 disabled:cursor-not-allowed",
+          "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed",
           size === "sm" ? "px-3 py-1.5 text-sm min-h-9" : "px-4 py-2 text-[0.95rem] min-h-11",
           variants[variant],
           className,
@@ -42,7 +43,7 @@ export function LinkButton({ href, variant = "secondary", size = "md", className
     <Link
       href={href}
       className={cx(
-        "inline-flex items-center justify-center gap-2 rounded-full font-medium transition",
+        "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition",
         size === "sm" ? "px-3 py-1.5 text-sm min-h-9" : "px-4 py-2 min-h-11",
         variants[variant],
         className,
@@ -65,18 +66,24 @@ export function IconButton({ label, className, children, ...props }: ButtonHTMLA
 
 export function Card({ className, children, as: As = "section", ...rest }: { className?: string; children: ReactNode; as?: "section" | "div" | "article" | "li" } & Record<string, unknown>) {
   return (
-    <As className={cx("rounded-3xl border border-line bg-surface p-5 shadow-card sm:p-6", className)} {...rest}>
+    <As className={cx("rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6", className)} {...rest}>
       {children}
     </As>
   );
 }
 
 export function PageHeader({ eyebrow, title, subtitle, actions }: { eyebrow?: string; title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
+  const year = useStore((s) => s.plan?.year);
+  const section = eyebrow && !/^the good year/i.test(eyebrow) ? eyebrow.replace(/\s*·\s*\d{4}$/, "") : null;
   return (
-    <header className="mb-6 flex flex-col gap-4 border-b border-gold/40 pb-5 sm:flex-row sm:items-end sm:justify-between">
+    <header className="relative mb-6 flex flex-col gap-4 border-b-2 border-rule pb-5 sm:flex-row sm:items-end sm:justify-between">
+      <span aria-hidden className="absolute -top-1 right-0 hidden items-center gap-1.5 sm:flex">
+        <span className="h-3 w-3" style={{ background: "var(--rail, var(--paint-blue))" }} />
+        <span className="h-1.5 w-14" style={{ background: "var(--rail, var(--paint-blue))" }} />
+      </span>
       <div>
-        {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
-        <h1 className="display text-4xl leading-tight sm:text-5xl">{title}</h1>
+        <p className="eyebrow mb-2">The Good Year{year ? ` / ${year}` : ""}{section ? <span className="text-muted/80"> · {section}</span> : null}</p>
+        <h1 className="display text-[2rem] leading-tight sm:text-[2.6rem]">{title}</h1>
         {subtitle && <p className="mt-2 max-w-2xl text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -118,7 +125,7 @@ export function Badge({ children, tone = "neutral", className }: { children: Rea
 
 export function ProgressBar({ value, label, tone = "gold", className }: { value: number; label: string; tone?: "gold" | "sage" | "blush"; className?: string }) {
   const v = Math.max(0, Math.min(100, Math.round(value)));
-  const color = tone === "sage" ? "bg-sage" : tone === "blush" ? "bg-rose-ink/70" : "bg-gold";
+  const color = tone === "sage" ? "bg-sage" : tone === "blush" ? "bg-rose-ink/70" : "progress-paint";
   return (
     <div className={cx("h-2 w-full overflow-hidden rounded-full bg-surface-2", className)} role="progressbar" aria-label={label} aria-valuenow={v} aria-valuemin={0} aria-valuemax={100}>
       <div className={cx("h-full rounded-full transition-[width] duration-500", color)} style={{ width: `${v}%` }} />
@@ -134,7 +141,7 @@ export function ProgressRing({ value, size = 64, label, children }: { value: num
     <div className="relative inline-flex items-center justify-center" style={{ width: size, height: size }} role="img" aria-label={`${label}: ${v}%`}>
       <svg width={size} height={size} className="-rotate-90" aria-hidden>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface-2)" strokeWidth={6} />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--gold)" strokeWidth={6} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c - (v / 100) * c} className="transition-[stroke-dashoffset] duration-500" />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--paint-magenta)" strokeWidth={6} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c - (v / 100) * c} className="transition-[stroke-dashoffset] duration-500" />
       </svg>
       <span className="absolute text-sm font-semibold">{children ?? `${v}%`}</span>
     </div>
@@ -289,7 +296,7 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
       onCancel={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
       aria-labelledby="modal-title"
-      className={cx("m-auto w-[calc(100%-2rem)] rounded-3xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-[2px]", wide ? "max-w-3xl" : "max-w-lg")}
+      className={cx("m-auto w-[calc(100%-2rem)] rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-[2px]", wide ? "max-w-3xl" : "max-w-lg")}
     >
       {open && (
         <div className="flex max-h-[85vh] flex-col">
@@ -315,7 +322,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
           type="button"
           aria-selected={value === t.value}
           onClick={() => onChange(t.value)}
-          className={cx("shrink-0 rounded-full px-4 py-2 text-sm font-medium transition min-h-10", value === t.value ? "bg-ink text-bg" : "bg-surface text-muted border border-line hover:text-ink")}
+          className={cx("shrink-0 rounded-xl px-4 py-2 text-sm font-semibold transition min-h-10", value === t.value ? "bg-ink text-bg" : "bg-surface text-muted border border-line hover:text-ink")}
         >
           {t.label}
         </button>
@@ -327,9 +334,9 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
 export function ScriptureQuote({ text, reference, className }: { text?: string | null; reference?: string | null; className?: string }) {
   if (!text && !reference) return null;
   return (
-    <figure className={cx("rounded-2xl border border-gold/40 bg-gold-soft/40 px-5 py-4 text-center", className)}>
-      {text && <blockquote className="display text-xl leading-snug">“{text}”</blockquote>}
-      {reference && <figcaption className="mt-1 text-xs font-semibold tracking-wide text-gold-ink">{reference} · KJV</figcaption>}
+    <figure className={cx("rounded-md border border-tan bg-tan-soft px-5 py-3 text-center", className)}>
+      {text && <blockquote className="text-[1.02rem] leading-snug text-ink">“{text}”</blockquote>}
+      {reference && <figcaption className="mt-1 text-xs font-bold text-tan-ink">{reference} · KJV</figcaption>}
     </figure>
   );
 }

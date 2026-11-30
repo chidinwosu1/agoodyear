@@ -46,7 +46,7 @@ export function useCategoryName() {
   }, [cats]);
 }
 
-/** Top-level category (Personal / Relationships / Career / custom) for a category id. */
+/** Top-level category (Spiritual / Physical / Relational / Financial / Career / custom) for a category id. */
 export function useTopCategory() {
   const cats = useStore((s) => s.data.life_categories);
   return useMemo(() => {

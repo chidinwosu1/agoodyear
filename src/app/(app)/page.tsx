@@ -82,25 +82,29 @@ export default function HomePage() {
       )}
 
       {/* Hero */}
-      <section className="relative overflow-hidden rounded-[2rem] border border-line bg-surface p-6 shadow-card sm:p-10">
-        <div aria-hidden className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-blush/40 blur-3xl" />
-        <div aria-hidden className="absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-gold-soft blur-3xl" />
-        <div className="relative grid gap-8 lg:grid-cols-[1.4fr_1fr]">
-          <div>
-            <p className="eyebrow text-gold-ink">The Good Year · {plan.year}</p>
-            <h1 className="display mt-2 text-4xl leading-tight sm:text-6xl">
+      <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+        <div className="paint-hero relative px-6 py-8 text-white sm:px-10 sm:py-10">
+          <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/45 to-black/10" />
+          <div className="relative">
+            <p className="text-[0.72rem] font-bold tracking-[0.14em] text-white/85">THE GOOD YEAR / {plan.year}</p>
+            <h1 className="display mt-2 text-[2.2rem] leading-tight sm:text-5xl">
               {greeting()}{profile?.first_name ? `, ${profile.first_name}` : ""}.
             </h1>
-            <p className="mt-1 display text-2xl text-muted sm:text-3xl">Your year of purpose.</p>
-            {daysUntil > 0 && <p className="mt-3"><Badge tone="gold">Your year begins in {daysUntil} {daysUntil === 1 ? "day" : "days"}</Badge></p>}
+            <p className="mt-1 text-lg font-semibold text-white/90 sm:text-xl">Your year of purpose. Dream · Plan · Pray · Achieve</p>
+            {daysUntil > 0 && <p className="mt-3 inline-block rounded-md bg-white/20 px-2.5 py-1 text-xs font-semibold backdrop-blur">Your year begins in {daysUntil} {daysUntil === 1 ? "day" : "days"}</p>}
+          </div>
+        </div>
+        <div className="relative grid gap-8 p-6 sm:p-10 lg:grid-cols-[1.4fr_1fr]">
+          <div>
+            <p className="eyebrow mb-2">My vision for this year</p>
             {plan.vision ? (
-              <p className="mt-5 max-w-xl text-lg leading-relaxed">{plan.vision}</p>
+              <p className="max-w-xl text-lg leading-relaxed">{plan.vision}</p>
             ) : (
-              <p className="mt-5 text-muted">Dream boldly. Take action faithfully. <Link className="text-gold-ink underline" href="/onboarding">Write your vision</Link></p>
+              <p className="text-muted">Write the vision, and make it plain. <Link className="text-gold-ink underline" href="/onboarding">Write your vision</Link></p>
             )}
             <div className="mt-6 flex flex-wrap gap-3">
               {plan.word_of_year && (
-                <div className="rounded-2xl bg-blush-soft px-4 py-2">
+                <div className="rounded-lg border-l-4 border-paint-magenta bg-blush-soft px-4 py-2">
                   <p className="eyebrow !text-[0.6rem]">Word of the year</p>
                   <p className="display text-2xl text-rose-ink">{plan.word_of_year}</p>
                 </div>
@@ -159,8 +163,8 @@ export default function HomePage() {
         {/* Reflection prompt */}
         <Card className="bg-blush-soft/50">
           <p className="eyebrow">This week's Scripture</p>
-          <blockquote className="display mt-2 text-2xl leading-snug">“{weekScripture.text}”</blockquote>
-          <p className="mt-1 text-xs font-semibold text-gold-ink">{weekScripture.reference} · KJV</p>
+          <blockquote className="mt-2 text-xl leading-snug">“{weekScripture.text}”</blockquote>
+          <p className="mt-1 text-xs font-bold text-tan-ink">{weekScripture.reference} · KJV</p>
           <div className="mt-5 border-t border-line pt-4">
             <p className="eyebrow">Reflect</p>
             <p className="mt-1 font-medium">{prompt.label}</p>
@@ -259,8 +263,7 @@ export default function HomePage() {
         </Card>
       </div>
 
-      <p className="pt-4 text-center text-xs tracking-[0.22em] text-muted">{PRINCIPLES.join(" · ").toUpperCase()}</p>
-      {editor.element}
+            {editor.element}
       <QuickWishModal open={wishOpen} onClose={() => setWishOpen(false)} />
     </div>
   );

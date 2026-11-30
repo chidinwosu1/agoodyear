@@ -142,7 +142,7 @@ function AllEntries() {
         const href = ["weekly", "monthly", "quarterly", "annual"].includes(r.kind) ? `/reflections?kind=${r.kind}&period=${r.period_key}` : r.kind === "gratitude" ? "/faith?tab=gratitude" : r.kind === "affirmation" ? "/faith?tab=affirmations" : "/faith?tab=scripture";
         return (
           <li key={r.id}>
-            <Link href={href} className="block rounded-3xl border border-line bg-surface p-4 shadow-card hover:border-gold">
+            <Link href={href} className="block rounded-2xl border border-line bg-surface p-4 shadow-card hover:border-gold">
               <div className="flex flex-wrap items-center gap-2"><Badge tone="gold">{r.kind}</Badge><span className="text-xs text-muted">{r.period_key ?? formatDate(r.created_at.slice(0, 10))}</span>{g && <span className="text-xs text-gold-ink">{g.title}</span>}</div>
               {r.body && <p className="mt-2 line-clamp-3">{r.body}</p>}
               {answers.slice(0, 2).map(([k, v]) => <p key={k} className="mt-2 line-clamp-2 text-sm"><span className="text-muted">{prompt(k)?.label ?? k} </span>{v}</p>)}

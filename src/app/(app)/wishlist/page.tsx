@@ -68,7 +68,7 @@ export default function WishlistPage() {
             <Card className="bg-blush-soft/40">
               <p className="eyebrow mb-2 flex items-center gap-1.5"><Lightbulb size={14} /> Need a spark?</p>
               <ul className="space-y-2 text-sm">
-                {(BRAINSTORM_PROMPTS[top.name] ?? BRAINSTORM_PROMPTS.Personal).map((p) => <li key={p}>• {p}</li>)}
+                {(BRAINSTORM_PROMPTS[top.name] ?? BRAINSTORM_PROMPTS.Spiritual).map((p) => <li key={p}>• {p}</li>)}
               </ul>
             </Card>
             {themeIdeas.length > 0 && (

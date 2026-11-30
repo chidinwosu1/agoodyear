@@ -12,7 +12,7 @@ export default defineConfig({
   webServer: {
     command: "npm run start -- -p 3100",
     url: "http://localhost:3100",
-    reuseExistingServer: true,
+    reuseExistingServer: !process.env.CI && process.env.PW_REUSE === "1",
     timeout: 120_000,
     env: { NEXT_PUBLIC_SUPABASE_URL: "", NEXT_PUBLIC_SUPABASE_ANON_KEY: "" },
   },

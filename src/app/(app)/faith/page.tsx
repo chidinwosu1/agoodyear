@@ -112,7 +112,7 @@ function DevotionalsTab() {
           <SectionTitle>{b}</SectionTitle>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {all.filter((d) => (d.book ?? "Devotionals") === b).map((d) => (
-              <li key={d.id}><button type="button" onClick={() => setOpen(d)} className="w-full rounded-3xl border border-line bg-surface p-4 text-left shadow-card hover:border-gold"><BookOpen size={16} className="text-gold" /><p className="display mt-1 text-xl">{d.title}</p><p className="text-xs text-muted">{d.author}{d.scripture_ref ? ` · ${d.scripture_ref}` : ""}</p></button></li>
+              <li key={d.id}><button type="button" onClick={() => setOpen(d)} className="w-full rounded-2xl border border-line bg-surface p-4 text-left shadow-card hover:border-gold"><BookOpen size={16} className="text-gold" /><p className="display mt-1 text-xl">{d.title}</p><p className="text-xs text-muted">{d.author}{d.scripture_ref ? ` · ${d.scripture_ref}` : ""}</p></button></li>
             ))}
           </ul>
         </section>
@@ -229,7 +229,7 @@ function AffirmationsTab() {
       <ul className="space-y-3">
         {list.length === 0 && <EmptyState title="Your affirmations will appear here" />}
         {list.map((r) => (
-          <li key={r.id} className="flex items-center gap-2 rounded-3xl border border-line bg-surface p-4 shadow-card">
+          <li key={r.id} className="flex items-center gap-2 rounded-2xl border border-line bg-surface p-4 shadow-card">
             <Heart size={16} className="shrink-0 text-rose-ink" />
             <AutoField className="flex-1" hideLabel label="Affirmation" value={r.body} onSave={(val) => patch("reflections", r.id, { body: val })} inputClassName="!border-transparent !bg-transparent display !text-xl" />
             <IconButton label="Delete affirmation" onClick={() => remove("reflections", r.id)}><Trash2 size={14} /></IconButton>
@@ -256,7 +256,7 @@ function ScriptureTab() {
         <ul className="grid gap-2 sm:grid-cols-2">
           {PLANNER_SCRIPTURES.map((s) => (
             <li key={s.reference}><button type="button" onClick={() => setActive(s.reference)} aria-pressed={active === s.reference} className={cx("h-full w-full rounded-2xl border p-3 text-left", active === s.reference ? "border-gold bg-gold-soft/50" : "border-line bg-surface hover:border-gold/60")}>
-              <span className="display block text-lg leading-snug">“{s.text}”</span><span className="text-xs font-semibold text-gold-ink">{s.reference}</span>
+              <span className="block leading-snug">“{s.text}”</span><span className="text-xs font-bold text-tan-ink">{s.reference}</span>
             </button></li>
           ))}
         </ul>
@@ -287,12 +287,13 @@ function ScriptureTab() {
 
 function GrowthTab() {
   const data = useStore((s) => s.data);
-  const spiritualCats = new Set(data.life_categories.filter((c) => /spirit|faith/i.test(c.name)).map((c) => c.id));
+  const spiritualTop = data.life_categories.filter((c) => /spirit|faith/i.test(c.name)).map((c) => c.id);
+  const spiritualCats = new Set([...spiritualTop, ...data.life_categories.filter((c) => c.parent_id && spiritualTop.includes(c.parent_id)).map((c) => c.id)]);
   const spiritualThemes = new Set(data.themes.filter((t) => /spirit|faith|god/i.test(t.name)).map((t) => t.id));
   const goals = data.goals.filter((g) => (g.category_id && spiritualCats.has(g.category_id)) || data.goal_themes.some((gt) => gt.goal_id === g.id && spiritualThemes.has(gt.theme_id)) || /god|pray|bible|faith|church/i.test(g.title));
   return (
     <div className="space-y-4">
-      <p className="text-muted">Goals connected to your spiritual growth — from your “Spiritual growth” category, faith themes, or goals about prayer and Scripture.</p>
+      <p className="text-muted">Goals connected to your spiritual growth — from your Spiritual life area, faith themes, or goals about prayer and Scripture.</p>
       {goals.length === 0 ? <EmptyState title="No spiritual growth goals yet" action={<Link href="/goals?new=1" className="underline">Create one</Link>} /> : (
         <ul className="grid gap-4 md:grid-cols-2">
           {goals.map((g) => (

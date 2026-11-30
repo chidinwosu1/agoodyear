@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Bell, BookHeart, CalendarDays, CheckCircle2, Cloud, Ellipsis, Home, Map, NotebookPen, Settings, Sparkles, Target } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { computeReminders } from "@/lib/reminders";
-import { useToday } from "@/lib/hooks";
+import { useFocusMonth, useToday } from "@/lib/hooks";
 import { cx, IconButton, Skeleton } from "./ui";
 import { isSupabaseConfigured } from "@/lib/backend";
 
@@ -24,14 +24,31 @@ function isActive(path: string, href: string) {
   return href === "/" ? path === "/" : path === href || path.startsWith(href + "/");
 }
 
+/** The cover's brush-script lockup, painted on the cover artwork. */
 export function Logo({ compact }: { compact?: boolean }) {
   const year = useStore((s) => s.plan?.year);
+  if (compact) {
+    return (
+      <Link href="/" aria-label="The Good Year — home" className="block overflow-hidden rounded-lg">
+        <img src="/brand/logo-title.webp" alt="The Good Year" className="h-11 w-auto" />
+      </Link>
+    );
+  }
   return (
-    <Link href="/" className="group inline-flex flex-col leading-none" aria-label="The Good Year — home">
-      <span className="font-script text-[2.1rem] text-ink">The Good Year</span>
-      {!compact && <span className="eyebrow mt-0.5 !text-[0.62rem] !tracking-[0.24em] text-gold-ink">Begin with God{year ? ` · ${year}` : ""}</span>}
+    <Link href="/" aria-label="The Good Year — home" className="block overflow-hidden rounded-xl">
+      <img src="/brand/logo-lockup.webp" alt="The Good Year — Faith & Purpose Planner" className="block w-full" />
+      <span className="paint-2 flex items-center justify-center gap-2 px-3 py-1.5 text-[0.7rem] font-bold tracking-[0.3em] text-white">
+        <span className="h-px w-6 bg-white/80" aria-hidden />{year ?? ""}<span className="h-px w-6 bg-white/80" aria-hidden />
+      </span>
     </Link>
   );
+}
+
+/** One paint color per month, cycling through the cover palette. */
+export const MONTH_ACCENTS = ["--paint-blue", "--paint-magenta", "--paint-orange", "--paint-violet", "--paint-teal", "--paint-red"];
+export function railStyle(month: number): CSSProperties {
+  const at = (k: number) => `var(${MONTH_ACCENTS[(month - 1 + k) % MONTH_ACCENTS.length]})`;
+  return { ["--rail" as string]: at(0), ["--tick1" as string]: at(1), ["--tick2" as string]: at(2), ["--tick3" as string]: at(3) };
 }
 
 function SaveIndicator() {
@@ -92,6 +109,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [more, setMore] = useState(false);
+  const focusMonth = useFocusMonth();
   useEffect(() => setMore(false), [pathname]);
 
   useEffect(() => {
@@ -125,34 +143,42 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const mobileMore = [...NAV.slice(5), { href: "/settings", label: "Settings", icon: Settings }];
 
   return (
-    <div className="lg:grid lg:grid-cols-[15rem_1fr]">
+    <div className="lg:grid lg:grid-cols-[15.5rem_1fr]" style={railStyle(focusMonth)}>
       {/* Desktop sidebar */}
       <aside className="no-print sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface/60 px-4 py-6 lg:flex">
-        <div className="px-2"><Logo /></div>
+        <Logo />
         <nav aria-label="Primary" className="mt-8 flex flex-1 flex-col gap-1">
           {NAV.map((n) => (
             <Link key={n.href} href={n.href} aria-current={isActive(pathname, n.href) ? "page" : undefined}
-              className={cx("flex items-center gap-3 rounded-full px-4 py-2.5 text-[0.95rem] transition", isActive(pathname, n.href) ? "bg-ink text-bg" : "text-muted hover:bg-surface-2 hover:text-ink")}>
+              className={cx("flex items-center gap-3 rounded-xl px-4 py-2.5 text-[0.95rem] font-medium transition", isActive(pathname, n.href) ? "bg-ink text-bg" : "text-muted hover:bg-surface-2 hover:text-ink")}>
               <n.icon size={18} aria-hidden /> {n.label}
             </Link>
           ))}
         </nav>
-        <Link href="/settings" aria-current={isActive(pathname, "/settings") ? "page" : undefined} className={cx("flex items-center gap-3 rounded-full px-4 py-2.5 text-sm", isActive(pathname, "/settings") ? "bg-ink text-bg" : "text-muted hover:bg-surface-2")}>
+        <Link href="/settings" aria-current={isActive(pathname, "/settings") ? "page" : undefined} className={cx("flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium", isActive(pathname, "/settings") ? "bg-ink text-bg" : "text-muted hover:bg-surface-2")}>
           <Settings size={18} aria-hidden /> Settings
         </Link>
-        <p className="mt-4 px-4 text-[0.68rem] tracking-[0.18em] text-muted">FAITH · INTENTION · ACTION · GROWTH</p>
+        <p className="mt-4 px-4 text-[0.66rem] font-bold tracking-[0.12em] text-label">FAITH / INTENTION / ACTION / GROWTH</p>
       </aside>
 
-      <div className="min-w-0">
-        <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-line bg-bg/85 px-4 py-2 backdrop-blur sm:px-6 lg:justify-end">
+      <div className="flex min-h-dvh min-w-0 flex-col">
+        <div className="paint no-print h-2 w-full" aria-hidden />
+        <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-line bg-bg/90 px-4 py-2 backdrop-blur sm:px-6 lg:justify-end">
           <div className="lg:hidden"><Logo compact /></div>
           <div className="flex items-center gap-2">
-            {!isSupabaseConfigured && <Link href="/settings#data" className="hidden rounded-full bg-gold-soft px-2.5 py-1 text-xs text-gold-ink sm:inline">Demo mode · saved in this browser</Link>}
+            {!isSupabaseConfigured && <Link href="/settings#data" className="hidden rounded-md bg-gold-soft px-2.5 py-1 text-xs font-medium text-gold-ink sm:inline">Demo mode · saved in this browser</Link>}
             <SaveIndicator />
             <Reminders />
           </div>
         </header>
-        <main id="main" className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:pb-12">{children}</main>
+        <div className="page-rail flex-1">
+          <main id="main" className="mx-auto max-w-6xl px-5 pb-10 pt-7 sm:px-8">{children}</main>
+          <footer className="no-print mx-auto flex max-w-6xl items-center justify-between border-t border-line px-5 py-4 text-[0.68rem] font-bold tracking-[0.12em] text-label sm:px-8">
+            <span>FAITH / INTENTION / ACTION / GROWTH</span>
+            <span className="hidden sm:inline">DREAM · PLAN · PRAY · ACHIEVE</span>
+          </footer>
+        </div>
+        <div className="paint no-print mb-[calc(3.5rem+env(safe-area-inset-bottom))] h-2 w-full lg:mb-0" aria-hidden />
       </div>
 
       {/* Mobile bottom navigation */}

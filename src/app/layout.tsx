@@ -1,11 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Allura, Cormorant_Garamond, Inter } from "next/font/google";
+import { Noto_Sans } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 
-const cormorant = Cormorant_Garamond({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-cormorant", display: "swap" });
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-const allura = Allura({ subsets: ["latin"], weight: "400", variable: "--font-allura", display: "swap" });
+const noto = Noto_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], variable: "--font-noto", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "The Good Year · Begin with God", template: "%s · The Good Year" },
@@ -13,13 +11,13 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   applicationName: "The Good Year",
   appleWebApp: { capable: true, title: "The Good Year", statusBarStyle: "default" },
-  icons: { icon: "/icons/icon.svg", apple: "/icons/icon.svg" },
+  icons: { icon: "/icons/icon-192.png", apple: "/icons/icon-192.png" },
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fbf7f0" },
-    { media: "(prefers-color-scheme: dark)", color: "#1b1815" },
+    { media: "(prefers-color-scheme: light)", color: "#f8f6ef" },
+    { media: "(prefers-color-scheme: dark)", color: "#161c1a" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -29,7 +27,7 @@ const themeScript = `try{var t=localStorage.getItem("goodyear:theme");if(t==="li
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${cormorant.variable} ${inter.variable} ${allura.variable}`} suppressHydrationWarning>
+    <html lang="en" className={noto.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

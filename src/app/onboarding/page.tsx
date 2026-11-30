@@ -114,9 +114,11 @@ function Onboarding() {
   if (phase === "loading") return <div className="mx-auto max-w-xl p-8"><Skeleton className="h-96" /></div>;
 
   return (
-    <main id="main" className="mx-auto flex min-h-dvh max-w-2xl flex-col px-4 py-8 sm:py-12">
+    <>
+    <div className="paint h-2" aria-hidden />
+    <main id="main" className="mx-auto flex min-h-[calc(100dvh-1rem)] max-w-2xl flex-col px-4 py-8 sm:py-12">
       <div className="mb-8 flex items-center justify-between">
-        <p className="font-script text-4xl">The Good Year</p>
+        <img src="/brand/logo-title.webp" alt="The Good Year" className="h-14 w-auto rounded-lg" />
         {step > 0 && <p className="text-sm text-muted">Step {step} of {total}</p>}
       </div>
       {step > 0 && (
@@ -128,20 +130,23 @@ function Onboarding() {
       <section className="flex-1" aria-live="polite">
         {key === "welcome" && (
           <div>
-            <p className="eyebrow text-gold-ink">Begin with God</p>
-            <h1 className="display mt-2 text-5xl leading-tight">Your good year begins here.</h1>
+            <div className="mb-6 overflow-hidden rounded-xl">
+              <img src="/brand/logo-lockup.webp" alt="The Good Year — Faith & Purpose Planner. Dream, plan, pray, achieve." className="block w-full" />
+            </div>
+            <p className="eyebrow">The Good Year / Begin with God</p>
+            <h1 className="display mt-2 text-[2.4rem] leading-tight">Your Good Year Begins Here</h1>
             <p className="mt-3 text-lg text-muted">{TAGLINE} A place for your hopes, your plans, and the steps that bring them to life.</p>
             <ol className="mt-8 grid gap-3 sm:grid-cols-2">
               {JOURNEY.map((j, i) => (
                 <li key={j.step} className="rounded-2xl border border-line bg-surface p-4">
-                  <span className="text-xs font-semibold text-gold-ink">0{i + 1}</span>
-                  <p className="display text-2xl">{j.step}</p>
+                  <span className="text-xs font-bold" style={{ color: `var(${["--paint-blue","--paint-magenta","--paint-orange","--paint-violet","--paint-teal","--paint-red"][i]})` }}>0{i + 1}</span>
+                  <p className="display text-xl">{j.step}</p>
                   <p className="text-sm text-muted">{j.text}</p>
                 </li>
               ))}
             </ol>
             <p className="mt-6 rounded-2xl bg-blush-soft/70 p-4 text-sm">You do not need to have everything figured out on day one. Every question is optional, and you can come back anytime. Progress matters more than perfection.</p>
-            <p className="mt-4 text-xs tracking-[0.2em] text-muted">{PRINCIPLES.join(" · ").toUpperCase()}</p>
+            <p className="mt-4 text-xs font-bold tracking-[0.12em] text-label">{PRINCIPLES.join(" / ").toUpperCase()}</p>
           </div>
         )}
 
@@ -176,8 +181,8 @@ function Onboarding() {
               {PLANNER_SCRIPTURES.map((s) => (
                 <button key={s.reference} type="button" aria-pressed={scriptureRef === s.reference} onClick={() => { setScriptureRef(s.reference); setScriptureText(s.text); }}
                   className={cx("rounded-2xl border p-3 text-left text-sm transition", scriptureRef === s.reference ? "border-gold bg-gold-soft/60" : "border-line bg-surface hover:border-gold/60")}>
-                  <span className="display block text-lg leading-snug">“{s.text}”</span>
-                  <span className="text-xs font-semibold text-gold-ink">{s.reference}</span>
+                  <span className="block leading-snug">“{s.text}”</span>
+                  <span className="text-xs font-bold text-tan-ink">{s.reference}</span>
                 </button>
               ))}
             </div>
@@ -244,13 +249,15 @@ function Onboarding() {
         </div>
       </footer>
     </main>
+    <div className="paint h-2" aria-hidden />
+    </>
   );
 }
 
 function Question({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <div>
-      <h1 className="display text-4xl leading-tight sm:text-5xl">{title}</h1>
+      <h1 className="display text-[2rem] leading-tight sm:text-[2.5rem]">{title}</h1>
       {hint && <p className="mt-2 text-muted">{hint}</p>}
       <div className="mt-6">{children}</div>
     </div>

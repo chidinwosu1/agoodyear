@@ -13,7 +13,7 @@ Annual vision → Themes → Goals → Monthly milestones → Weekly activities 
 | Area | What you can do |
 | --- | --- |
 | Onboarding | Name, any planning year, vision, word of the year, scripture of the year, "what would make this a good year", focus areas. Every question can be skipped; progress is saved so you can finish later. |
-| My Wishlist | Personal / Relationships / Career with the planner's sub-categories, custom categories and life areas, unlimited items, notes, inspiration images (upload or link), drag-to-reorder, move between categories, brainstorming prompts, one-tap "Make it a goal". |
+| My Wishlist | Five life areas — Spiritual, Physical, Relational, Financial and Career — each with sub-categories, custom categories and life areas, unlimited items, notes, inspiration images (upload or link), drag-to-reorder, move between categories, brainstorming prompts, one-tap "Make it a goal". |
 | My Goals | Every field in the PRD (why, outcome, success criteria, target date, effort, cost, resources, dependencies, priority, status, scripture, prayer, partner…), measurable / milestone / qualitative progress, milestones, activities, linked prayers. |
 | Choose Your Focus | Drag goals between Must / Important / Nice / Later (or use the move menu and ↑↓ buttons), guided focus questions, optional weighted priority score with suggestions you can accept or ignore. |
 | Themes | Custom themes (many-to-many with goals), suggestions from wishlist text, progress by theme. |

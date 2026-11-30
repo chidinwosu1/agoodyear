@@ -16,51 +16,60 @@ export const JOURNEY = [
 
 export const DEFAULT_CATEGORIES: { name: string; description: string; children: string[] }[] = [
   {
-    name: "Personal",
-    description: "What would make this a good year for you personally?",
-    children: [
-      "Spiritual growth",
-      "Health and wellness",
-      "Financial goals",
-      "Travel and experiences",
-      "Education and personal development",
-      "Home and lifestyle",
-    ],
+    name: "Spiritual",
+    description: "Where do you want to grow closer to God this year?",
+    children: ["Prayer and devotion", "Bible study", "Church and worship", "Serving others", "Spiritual disciplines"],
   },
   {
-    name: "Relationships",
+    name: "Physical",
+    description: "Strength, health, rest and caring for the body God gave you.",
+    children: ["Fitness", "Nutrition", "Rest and restoration", "Health checkups", "Emotional wellbeing"],
+  },
+  {
+    name: "Relational",
     description: "Friendships, family, romance, mentors, community & meaningful connections.",
-    children: ["Romantic relationships", "Marriage and family", "Friendships", "Community", "Mentorship", "Meaningful connections"],
+    children: ["Marriage and romance", "Family", "Friendships", "Community", "Mentorship"],
+  },
+  {
+    name: "Financial",
+    description: "Stewardship, saving, giving and financial peace.",
+    children: ["Saving", "Debt freedom", "Giving", "Investing", "Income growth"],
   },
   {
     name: "Career",
     description: "Give yourself room to imagine what is possible professionally.",
-    children: [
-      "Career advancement",
-      "Income growth",
-      "Business and entrepreneurship",
-      "Leadership",
-      "Professional development",
-      "Work-life balance",
-    ],
+    children: ["Career advancement", "Business and entrepreneurship", "Leadership", "Learning and skills", "Work-life balance"],
   },
 ];
 
 export const BRAINSTORM_PROMPTS: Record<string, string[]> = {
-  Personal: [
-    "What would make you feel healthier and more rested by December?",
+  Spiritual: [
     "Where do you want to grow closer to God this year?",
-    "What place have you always wanted to see?",
-    "What would you love to learn or finally finish?",
-    "What would make your home feel more peaceful?",
-    "What would financial peace look like for you?",
+    "What would a meaningful daily time with God look like?",
+    "Is there a book of the Bible you want to study deeply?",
+    "How would you like to serve in your church or community?",
+    "What spiritual discipline would you like to practice — fasting, sabbath, journaling?",
   ],
-  Relationships: [
+  Physical: [
+    "What would make you feel healthier and more rested by December?",
+    "Is there a fitness milestone you'd love to reach?",
+    "What change to how you eat would make the biggest difference?",
+    "What does real rest look like for you?",
+    "Which checkups or health habits have you been putting off?",
+  ],
+  Relational: [
     "Which relationships do you want to nurture?",
     "Who would you like to reconnect with?",
     "How do you want to show up for the people you love?",
     "What community would you like to be part of or serve?",
     "Who could mentor you — or whom could you mentor?",
+  ],
+  Financial: [
+    "What would financial peace look like for you?",
+    "How much would you love to have saved by December?",
+    "Is there a debt you'd like to be free of?",
+    "How would you like to give generously this year?",
+    "What would you like to learn about investing or budgeting?",
   ],
   Career: [
     "What career milestone would make you proud?",

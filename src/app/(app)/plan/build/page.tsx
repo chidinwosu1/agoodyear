@@ -244,7 +244,7 @@ export default function BuildPage() {
             })}
           </ul>
 
-          <div className="sticky bottom-20 z-10 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-line bg-surface/95 p-4 shadow-card backdrop-blur lg:bottom-4">
+          <div className="sticky bottom-20 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface/95 p-4 shadow-card backdrop-blur lg:bottom-4">
             <p className="text-sm text-muted">{Object.values(sel).filter((x) => x.include).length} of {preview.suggestions.length} goals selected. Nothing is saved until you apply.</p>
             <div className="flex flex-wrap gap-2">
               <Button variant="ghost" onClick={() => setPreview(null)}>Reject & go back</Button>

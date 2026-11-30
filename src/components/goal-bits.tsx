@@ -39,7 +39,7 @@ export function GoalCard({ goal, compact }: { goal: Goal; compact?: boolean }) {
   const months = data.goal_months.filter((gm) => gm.goal_id === goal.id).map((gm) => gm.month).sort((a, b) => a - b);
   const p = goalProgress(goal, data.milestones);
   return (
-    <Link href={`/goals/${goal.id}`} className="block rounded-3xl border border-line bg-surface p-4 shadow-card transition hover:border-gold sm:p-5">
+    <Link href={`/goals/${goal.id}`} className="block rounded-2xl border border-line bg-surface p-4 shadow-card transition hover:border-gold sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="display text-2xl leading-tight">{goal.title}</p>
