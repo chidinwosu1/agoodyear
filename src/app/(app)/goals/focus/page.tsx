@@ -1,5 +1,6 @@
 "use client";
 
+import { InspirationQuote, PageInspiration } from "@/components/inspiration";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -113,7 +114,7 @@ export default function FocusPage() {
                 <p className="mt-3 text-sm text-muted">Select a goal to answer these questions and see an optional priority score.</p>
               </Card>
             )}
-            <ScriptureQuote text="In all thy ways acknowledge him, and he shall direct thy paths." reference="Proverbs 3:6" />
+            <PageInspiration slot="focus" />
           </aside>
         </div>
       )}

@@ -17,6 +17,8 @@ export interface Profile {
   reminder_prefs: ReminderPrefs;
   ai_consent: boolean;
   active_plan_id: string | null;
+  /** Guided journey (content + terminology only). Any registered journey id; defaults to "faith". */
+  journey: string;
 }
 
 export type ReminderKind =
@@ -39,6 +41,7 @@ export interface AnnualPlan {
   scripture_text: string | null;
   good_year_answer: string | null;
   focus_areas: string[];
+  core_values: string[];
   onboarding_step: number;
   onboarding_complete: boolean;
   created_at: string;

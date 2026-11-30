@@ -7,8 +7,9 @@ import { useStore } from "@/lib/store";
 import { getBackend, isSupabaseConfigured } from "@/lib/backend";
 import { detectTimeZone } from "@/lib/dates";
 import { REMINDER_LABELS } from "@/lib/reminders";
+import { JOURNEY_LIST, getJourney } from "@/content/journeys";
 import type { ReminderKind } from "@/lib/types";
-import { AutoField, Badge, Button, Card, Check, LinkButton, Modal, PageHeader, SectionTitle, SelectField } from "@/components/ui";
+import { AutoField, Badge, Button, Card, Check, cx, LinkButton, Modal, PageHeader, SectionTitle, SelectField } from "@/components/ui";
 
 const ZONES = ["UTC", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu", "America/Toronto", "America/Sao_Paulo", "Europe/London", "Europe/Paris", "Europe/Berlin", "Africa/Lagos", "Africa/Accra", "Africa/Nairobi", "Africa/Johannesburg", "Asia/Dubai", "Asia/Kolkata", "Asia/Singapore", "Asia/Tokyo", "Australia/Sydney"];
 
@@ -49,6 +50,24 @@ export default function SettingsPage() {
           <AutoField label="First name" value={profile.first_name} onSave={(v) => updateProfile({ first_name: v.trim() || null })} />
           <SelectField label="Time zone" hint="Used for “today”, reminders, and scheduling." value={profile.timezone} onChange={(v) => updateProfile({ timezone: v || "UTC" })} options={zones.map((z) => ({ value: z, label: z.replace(/_/g, " ") }))} />
           <SelectField label="Appearance" value={profile.color_mode} onChange={(v) => updateProfile({ color_mode: (v || "system") as typeof profile.color_mode })} options={[{ value: "system", label: "Match my device" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }]} />
+        </div>
+      </Card>
+
+      <Card id="journey">
+        <SectionTitle>Your guided journey</SectionTitle>
+        <p className="mb-4 text-sm text-muted">Both journeys use the same planner. Switching changes the reflection questions, wording and inspiration. Your goals, activities and history stay exactly as they are.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {JOURNEY_LIST.map((j) => {
+            const on = getJourney(profile.journey).id === j.id;
+            return (
+              <button key={j.id} type="button" aria-pressed={on} onClick={() => { if (!on) { void updateProfile({ journey: j.id }); toast(`Switched to ${j.name}.`, "success"); } }}
+                className={cx("rounded-xl border-2 p-4 text-left transition", on ? "border-ink bg-surface" : "border-line hover:border-gold")}>
+                <span className="display block text-lg">{j.name} {on && <Badge tone="gold">Current</Badge>}</span>
+                <span className="text-sm font-semibold text-gold-ink">{j.subtitle}</span>
+                <span className="mt-1 block text-sm text-muted">{j.description}</span>
+              </button>
+            );
+          })}
         </div>
       </Card>
 

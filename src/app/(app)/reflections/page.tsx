@@ -1,5 +1,6 @@
 "use client";
 
+import { InspirationQuote, PageInspiration } from "@/components/inspiration";
 import Link from "next/link";
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -7,7 +8,8 @@ import { useStore } from "@/lib/store";
 import { moveGoalToMonth, setGoalStatus } from "@/lib/actions";
 import { activityStats, goalProgress } from "@/lib/progress";
 import { formatDate, lastDayOfMonth, weekForDate, weeksOfMonth } from "@/lib/dates";
-import { useToday } from "@/lib/hooks";
+import { useJourney, useToday } from "@/lib/hooks";
+import { relabel } from "@/content/journeys";
 import { ANNUAL_EXTRA_PROMPTS, MONTHLY_EXTRA_PROMPTS, MONTH_NAMES, REFLECTION_PROMPTS, REFLECTION_SETS, STATUS_LABELS } from "@/content/planner";
 import { ReflectionForm } from "@/components/reflection-form";
 import { Badge, Button, Card, EmptyState, PageHeader, ProgressBar, ScriptureQuote, SectionTitle, SelectField, Tabs } from "@/components/ui";
@@ -21,6 +23,7 @@ function ReflectionsInner() {
   const year = useStore((s) => s.plan!.year);
   const data = useStore((s) => s.data);
   const today = useToday();
+  const journey = useJourney();
   const inYear = today.startsWith(String(year));
   const anchor = inYear ? today : `${year}-01-07`;
   const kind = (params.get("kind") as Kind) || "weekly";
@@ -45,11 +48,11 @@ function ReflectionsInner() {
   const goalsDone = data.goals.filter((g) => g.status === "completed" && (!g.completed_at || (g.completed_at.slice(0, 10) >= range.from && g.completed_at.slice(0, 10) <= range.to)));
   const answered = data.prayers.filter((p) => p.answered && p.answered_at && p.answered_at.slice(0, 10) >= range.from && p.answered_at.slice(0, 10) <= range.to);
 
-  const prompts =
+  const prompts = relabel(journey,
     kind === "weekly" ? REFLECTION_SETS.weekly.map(prompt)
     : kind === "monthly" ? [prompt("wins"), ...REFLECTION_SETS.monthly.map(prompt), prompt("adjusting"), prompt("accountability")]
     : kind === "quarterly" ? REFLECTION_SETS.quarterly.map(prompt)
-    : [prompt("biggest_growth"), ...REFLECTION_SETS.annual.map(prompt), prompt("next")];
+    : [prompt("biggest_growth"), ...REFLECTION_SETS.annual.map(prompt), prompt("next")]);
 
   return (
     <div>
@@ -74,10 +77,10 @@ function ReflectionsInner() {
               <p className="mt-1 text-sm text-muted">{stats.done} of {stats.total} activities completed</p>
               {goalsDone.length > 0 && <ul className="mt-3 space-y-1 text-sm">{goalsDone.map((g) => <li key={g.id}>🏆 <Link href={`/goals/${g.id}`} className="hover:underline">{g.title}</Link></li>)}</ul>}
               {milestonesDone.length > 0 && <ul className="mt-3 space-y-1 text-sm">{milestonesDone.map((m) => <li key={m.id}>✓ {m.title}</li>)}</ul>}
-              {answered.length > 0 && <><p className="eyebrow mt-4">Answered prayers</p><ul className="mt-1 space-y-1 text-sm">{answered.map((p) => <li key={p.id}>🙏 {p.title ?? p.body.slice(0, 60)}</li>)}</ul></>}
+              {answered.length > 0 && <><p className="eyebrow mt-4">{journey.terms.answeredPlural}</p><ul className="mt-1 space-y-1 text-sm">{answered.map((p) => <li key={p.id}>🙏 {p.title ?? p.body.slice(0, 60)}</li>)}</ul></>}
               {goalsDone.length + milestonesDone.length + answered.length === 0 && <p className="mt-3 text-sm text-muted">Small steps still count. What moved forward, even a little?</p>}
             </Card>
-            <ScriptureQuote text={kind === "annual" ? "With God all things are possible." : "Let us not be weary in well doing."} reference={kind === "annual" ? "Matthew 19:26" : "Galatians 6:9"} />
+            <PageInspiration slot={kind === "annual" ? "reflect-annual" : "reflect-weekly"} />
             {kind !== "weekly" && <p className="text-sm text-muted">Ready to adjust? <Link href="/reflections?kind=review" className="text-gold-ink underline">Review unfinished goals</Link>.</p>}
           </aside>
         </div>

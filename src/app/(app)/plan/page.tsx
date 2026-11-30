@@ -1,5 +1,6 @@
 "use client";
 
+import { InspirationQuote, PageInspiration } from "@/components/inspiration";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
@@ -80,7 +81,7 @@ export default function AnnualPlanPage() {
           </ul>
         </Card>
       )}
-      <ScriptureQuote className="mt-8" text="Write the vision, and make it plain upon tables." reference="Habakkuk 2:2" />
+      <PageInspiration slot="plan" className="mt-8" />
     </div>
   );
 }

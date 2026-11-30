@@ -1,42 +1,49 @@
 "use client";
 
+import { InspirationQuote, PageInspiration } from "@/components/inspiration";
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BookOpen, CalendarPlus, Heart, Plus, Trash2, Users } from "lucide-react";
+import { BookOpen, CalendarPlus, ChevronRight, Heart, Plus, Trash2, Users } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { getBackend, type Devotional } from "@/lib/backend";
 import { BUNDLED_DEVOTIONALS } from "@/content/devotionals";
-import { PLANNER_SCRIPTURES, suggestedWeeklyScripture } from "@/content/scriptures";
+import { CORE_VALUES, weeklyInspiration, type GuidedExerciseLike } from "@/content/journeys";
 import { AFFIRMATION_STARTERS, MONTH_NAMES } from "@/content/planner";
 import { addDays, diffDays, formatDate } from "@/lib/dates";
 import { goalProgress } from "@/lib/progress";
-import { useToday } from "@/lib/hooks";
+import { useJourney, useToday } from "@/lib/hooks";
 import type { AccountabilityPartner } from "@/lib/types";
-import { AutoField, Badge, Button, Card, Check, cx, EmptyState, IconButton, Modal, PageHeader, ProgressBar, ScriptureQuote, SectionTitle, SelectField, Tabs } from "@/components/ui";
+import { ReflectionForm } from "@/components/reflection-form";
+import { AutoField, Badge, Button, Card, Check, cx, EmptyState, IconButton, Modal, PageHeader, ProgressBar, SectionTitle, SelectField, Tabs } from "@/components/ui";
 
-type Tab = "today" | "devotionals" | "prayer" | "gratitude" | "affirmations" | "scripture" | "growth" | "circle";
-const TABS: { value: Tab; label: string }[] = [
-  { value: "today", label: "Today" },
-  { value: "devotionals", label: "Devotionals" },
-  { value: "prayer", label: "Prayer journal" },
-  { value: "gratitude", label: "Gratitude" },
-  { value: "affirmations", label: "Affirmations" },
-  { value: "scripture", label: "Scripture" },
-  { value: "growth", label: "Spiritual growth" },
-  { value: "circle", label: "Accountability circle" },
-];
+type Tab = "today" | "devotionals" | "values" | "exercises" | "prayer" | "gratitude" | "affirmations" | "scripture" | "growth" | "circle";
 
 function FaithInner() {
   const params = useSearchParams();
   const router = useRouter();
-  const tab = (TABS.find((t) => t.value === params.get("tab"))?.value ?? "today") as Tab;
+  const journey = useJourney();
+  const tabs: { value: Tab; label: string }[] = [
+    { value: "today", label: "Today" },
+    ...(journey.devotionals ? [{ value: "devotionals" as Tab, label: "Devotionals" }] : []),
+    ...(journey.onboarding.askValues ? [{ value: "values" as Tab, label: "Core values" }] : []),
+    { value: "exercises", label: "Guided exercises" },
+    { value: "prayer", label: journey.terms.journal },
+    { value: "gratitude", label: "Gratitude" },
+    { value: "affirmations", label: "Affirmations" },
+    { value: "scripture", label: journey.terms.reflectionTab },
+    { value: "growth", label: journey.terms.growthGoals },
+    { value: "circle", label: "Accountability circle" },
+  ];
+  const tab = (tabs.find((t) => t.value === params.get("tab"))?.value ?? "today") as Tab;
   return (
     <div>
-      <PageHeader eyebrow="Faith" title="Begin with God" subtitle="Seek ye first the kingdom of God. A quiet place for Scripture, prayer, gratitude, and the people who walk with you." />
-      <Tabs label="Faith sections" value={tab} onChange={(v) => router.replace(`/faith?tab=${v}`, { scroll: false })} tabs={TABS} />
+      <PageHeader eyebrow={journey.short} title={journey.terms.sectionTitle} subtitle={journey.terms.sectionSubtitle} />
+      <Tabs label={`${journey.short} sections`} value={tab} onChange={(v) => router.replace(`/faith?tab=${v}`, { scroll: false })} tabs={tabs} />
       {tab === "today" && <TodayTab />}
       {tab === "devotionals" && <DevotionalsTab />}
+      {tab === "values" && <ValuesTab />}
+      {tab === "exercises" && <ExercisesTab />}
       {tab === "prayer" && <PrayerTab />}
       {tab === "gratitude" && <JournalTab kind="gratitude" title="Gratitude journal" placeholder="Today I'm grateful for…" />}
       {tab === "affirmations" && <AffirmationsTab />}
@@ -49,30 +56,109 @@ function FaithInner() {
 
 function TodayTab() {
   const plan = useStore((s) => s.plan)!;
+  const journey = useJourney();
   const today = useToday();
   const month = Number(today.slice(5, 7));
   const mp = useStore((s) => s.data.monthly_plans.find((m) => m.month === month));
-  const verse = suggestedWeeklyScripture(Math.floor(Math.max(0, diffDays(today, `${plan.year}-01-01`)) / 7));
+  const verse = weeklyInspiration(journey, Math.floor(Math.max(0, diffDays(today, `${plan.year}-01-01`)) / 7));
   const affirmations = useStore((s) => s.data.reflections).filter((r) => r.kind === "affirmation");
+  const values = plan.core_values ?? [];
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <Card className="bg-gold-soft/30">
-        <p className="eyebrow">This week's Scripture</p>
-        <ScriptureQuote className="mt-3 !border-0 !bg-transparent" text={verse.text} reference={verse.reference} />
-        <p className="mt-2 text-sm text-muted">Read it slowly. What is one word or phrase that stands out?</p>
-        <Link href="/faith?tab=scripture" className="mt-3 inline-block text-sm text-gold-ink underline">Write a scripture reflection</Link>
+      <Card>
+        <p className="eyebrow">{journey.terms.inspirationOfWeek}</p>
+        <InspirationQuote className="mt-3" item={verse} />
+        <p className="mt-3 text-sm text-muted">{journey.id === "faith" ? "Read it slowly. What is one word or phrase that stands out?" : "Sit with it for a minute. Where could it show up in your week?"}</p>
+        <Link href="/faith?tab=scripture" className="mt-3 inline-block text-sm text-gold-ink underline">Write a reflection</Link>
+        {values.length > 0 && (
+          <div className="mt-5 border-t border-line pt-4">
+            <p className="eyebrow mb-2">My core values</p>
+            <div className="flex flex-wrap gap-1.5">{values.map((v) => <Badge key={v} tone="gold">{v}</Badge>)}</div>
+          </div>
+        )}
       </Card>
       <div className="space-y-6">
-        {plan.scripture_text && <Card><p className="eyebrow mb-2">Scripture of the year</p><ScriptureQuote text={plan.scripture_text} reference={plan.scripture_ref} /></Card>}
-        {mp?.scripture_text && <Card><p className="eyebrow mb-2">{MONTH_NAMES[month - 1]}'s Scripture</p><ScriptureQuote text={mp.scripture_text} reference={mp.scripture_ref} />{mp.prayer && <p className="mt-3 text-sm italic text-muted">{mp.prayer}</p>}</Card>}
+        {plan.scripture_text && <Card><InspirationQuote label={journey.terms.inspirationOfYear} item={{ text: plan.scripture_text, source: plan.scripture_ref }} /></Card>}
+        {mp?.scripture_text && <Card><InspirationQuote label={`${MONTH_NAMES[month - 1]} · ${journey.terms.inspirationOfMonth}`} item={{ text: mp.scripture_text, source: mp.scripture_ref }} />{mp.prayer && <p className="mt-3 text-sm italic text-muted">{mp.prayer}</p>}</Card>}
         <Card className="bg-blush-soft/40">
           <p className="eyebrow mb-2">Speak life</p>
-          <p className="display text-2xl">{affirmations[0]?.body ?? AFFIRMATION_STARTERS[0]}</p>
+          <p className="display text-2xl">{affirmations[0]?.body ?? AFFIRMATION_STARTERS[journey.id === "faith" ? 0 : 2]}</p>
           <Link href="/faith?tab=affirmations" className="mt-2 inline-block text-sm text-gold-ink underline">Your affirmations</Link>
         </Card>
         <QuickGratitude />
       </div>
     </div>
+  );
+}
+
+function ValuesTab() {
+  const plan = useStore((s) => s.plan)!;
+  const updatePlan = useStore((s) => s.updatePlan);
+  const [custom, setCustom] = useState("");
+  const chosen = plan.core_values ?? [];
+  const toggle = (v: string) => void updatePlan({ core_values: chosen.includes(v) ? chosen.filter((x) => x !== v) : [...chosen, v] });
+  const options = [...new Set([...CORE_VALUES, ...chosen])];
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_1.1fr]">
+      <Card>
+        <SectionTitle>Choose 3–5 core values</SectionTitle>
+        <p className="mb-3 text-sm text-muted">Values make decisions easier. When a goal connects to a value, it's easier to keep going.</p>
+        <div className="flex flex-wrap gap-1.5">
+          {options.map((v) => (
+            <button key={v} type="button" aria-pressed={chosen.includes(v)} onClick={() => toggle(v)}
+              className={cx("rounded-lg border px-3 py-1.5 text-sm min-h-9", chosen.includes(v) ? "border-gold bg-gold-soft font-semibold text-gold-ink" : "border-line text-muted hover:text-ink")}>{v}</button>
+          ))}
+        </div>
+        <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); const v = custom.trim(); if (v && !chosen.includes(v)) { void updatePlan({ core_values: [...chosen, v] }); setCustom(""); } }}>
+          <input aria-label="Add your own value" className="field" placeholder="Add your own value" value={custom} onChange={(e) => setCustom(e.target.value)} />
+          <Button type="submit" variant="soft">Add</Button>
+        </form>
+        {chosen.length > 5 && <p className="mt-3 text-sm text-rose-ink">You've chosen {chosen.length}. Fewer values are easier to live by. Which matter most?</p>}
+      </Card>
+      <Card>
+        <SectionTitle>Living my values in {plan.year}</SectionTitle>
+        {chosen.length === 0 ? <p className="text-sm text-muted">Choose a few values to reflect on how you'll live them this year.</p> : (
+          <ReflectionForm kind="journal" periodKey={`values:${plan.year}`} prompts={chosen.map((v) => ({ key: v, label: `${v}: what will it look like to live this value this year?` }))} rows={2} />
+        )}
+      </Card>
+    </div>
+  );
+}
+
+function ExercisesTab() {
+  const journey = useJourney();
+  const year = useStore((s) => s.plan!.year);
+  const reflections = useStore((s) => s.data.reflections);
+  const [open, setOpen] = useState<string | null>(null);
+  const exercise = journey.exercises.find((e) => e.id === open);
+  const answered = (id: string) => Object.values(reflections.find((r) => r.kind === "journal" && r.period_key === `exercise:${id}:${year}`)?.answers ?? {}).filter((v) => v.trim()).length;
+  if (exercise) return <ExerciseView exercise={exercise} year={year} onBack={() => setOpen(null)} />;
+  return (
+    <ul className="grid gap-4 md:grid-cols-2">
+      {journey.exercises.map((e) => (
+        <li key={e.id}>
+          <button type="button" onClick={() => setOpen(e.id)} className="flex h-full w-full items-start justify-between gap-3 rounded-2xl border border-line bg-surface p-5 text-left shadow-card hover:border-gold">
+            <span>
+              <span className="display block text-xl">{e.title}</span>
+              <span className="mt-1 block text-sm text-muted">{e.summary}</span>
+              <span className="mt-3 block text-xs text-label">{answered(e.id)} of {e.prompts.length} answered</span>
+            </span>
+            <ChevronRight size={18} className="mt-1 shrink-0 text-muted" />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ExerciseView({ exercise, year, onBack }: { exercise: GuidedExerciseLike; year: number; onBack: () => void }) {
+  return (
+    <Card>
+      <button type="button" onClick={onBack} className="mb-3 text-sm text-muted hover:text-ink">← All exercises</button>
+      <h2 className="display text-2xl">{exercise.title}</h2>
+      <p className="mb-4 text-muted">{exercise.summary}</p>
+      <ReflectionForm kind="journal" periodKey={`exercise:${exercise.id}:${year}`} prompts={exercise.prompts} />
+    </Card>
   );
 }
 
@@ -125,6 +211,7 @@ function DevotionalsTab() {
 }
 
 function PrayerTab() {
+  const journey = useJourney();
   const prayers = useStore((s) => s.data.prayers);
   const goals = useStore((s) => s.data.goals);
   const { insert, patch, remove } = useStore.getState();
@@ -136,18 +223,18 @@ function PrayerTab() {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_1.3fr]">
       <Card>
-        <p className="eyebrow mb-3">New prayer</p>
+        <p className="eyebrow mb-3">{journey.terms.journalNew}</p>
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (insert("prayers", { title: title.trim() || null, body: body.trim(), goal_id: goalId || null })) { setTitle(""); setBody(""); setGoalId(""); } }}>
           <div><label htmlFor="pr-title" className="mb-1.5 block text-sm font-medium">Title (optional)</label><input id="pr-title" className="field" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
-          <div><label htmlFor="pr-body" className="mb-1.5 block text-sm font-medium">Prayer</label><textarea id="pr-body" className="field min-h-32" value={body} onChange={(e) => setBody(e.target.value)} placeholder="Lord…" /></div>
+          <div><label htmlFor="pr-body" className="mb-1.5 block text-sm font-medium">{journey.id === "faith" ? "Prayer" : "Intention"}</label><textarea id="pr-body" className="field min-h-32" value={body} onChange={(e) => setBody(e.target.value)} placeholder={journey.terms.journalPlaceholder} /></div>
           <SelectField label="Connect to a goal" value={goalId} onChange={setGoalId} options={[{ value: "", label: "None" }, ...goals.map((g) => ({ value: g.id, label: g.title }))]} />
-          <Button type="submit" variant="primary">Save prayer</Button>
+          <Button type="submit" variant="primary">{journey.id === "faith" ? "Save prayer" : "Save intention"}</Button>
         </form>
-        <p className="mt-4 text-xs text-muted">Your prayer journal is private to you.</p>
+        <p className="mt-4 text-xs text-muted">Your journal is private to you.</p>
       </Card>
       <div>
-        <Tabs label="Prayer filter" value={filter} onChange={setFilter} tabs={[{ value: "open", label: "Praying" }, { value: "answered", label: "Answered" }, { value: "all", label: "All" }]} />
-        {list.length === 0 ? <EmptyState title={filter === "answered" ? "Answered prayers will gather here" : "No prayers yet"} /> : (
+        <Tabs label="Prayer filter" value={filter} onChange={setFilter} tabs={[{ value: "open", label: journey.id === "faith" ? "Praying" : "In progress" }, { value: "answered", label: journey.terms.answered }, { value: "all", label: "All" }]} />
+        {list.length === 0 ? <EmptyState title={filter === "answered" ? `${journey.terms.answeredPlural} will gather here` : `No ${journey.terms.journalItem}s yet`} /> : (
           <ul className="space-y-3">
             {list.map((p) => {
               const g = goals.find((x) => x.id === p.goal_id);
@@ -160,11 +247,11 @@ function PrayerTab() {
                         <p className="whitespace-pre-wrap">{p.body}</p>
                         <p className="mt-1 text-xs text-muted">{formatDate(p.created_at.slice(0, 10))}{g && <> · <Link href={`/goals/${g.id}`} className="text-gold-ink">{g.title}</Link></>}</p>
                       </div>
-                      <IconButton label="Delete prayer" onClick={() => confirm("Delete this prayer?") && remove("prayers", p.id)}><Trash2 size={14} /></IconButton>
+                      <IconButton label={`Delete ${journey.terms.journalItem}`} onClick={() => confirm(`Delete this ${journey.terms.journalItem}?`) && remove("prayers", p.id)}><Trash2 size={14} /></IconButton>
                     </div>
                     <div className="mt-3 border-t border-line pt-3">
-                      <Check checked={p.answered} onChange={(v) => patch("prayers", p.id, { answered: v, answered_at: v ? new Date().toISOString() : null })} label="Answered prayer" />
-                      {p.answered && <AutoField className="mt-2" label="How was it answered?" value={p.answered_note} onSave={(v) => patch("prayers", p.id, { answered_note: v || null })} />}
+                      <Check checked={p.answered} onChange={(v) => patch("prayers", p.id, { answered: v, answered_at: v ? new Date().toISOString() : null })} label={journey.terms.answered} />
+                      {p.answered && <AutoField className="mt-2" label={journey.terms.answeredHow} value={p.answered_note} onSave={(v) => patch("prayers", p.id, { answered_note: v || null })} />}
                     </div>
                   </Card>
                 </li>
@@ -241,33 +328,34 @@ function AffirmationsTab() {
 }
 
 function ScriptureTab() {
+  const journey = useJourney();
   const entries = useStore((s) => s.data.reflections);
   const goals = useStore((s) => s.data.goals);
   const { insert, patch, remove } = useStore.getState();
-  const [active, setActive] = useState<string | null>(null);
+  const [active, setActive] = useState<number | null>(null);
   const [body, setBody] = useState("");
   const [goalId, setGoalId] = useState("");
   const list = entries.filter((r) => r.kind === "scripture").sort((a, b) => b.created_at.localeCompare(a.created_at));
-  const verse = PLANNER_SCRIPTURES.find((s) => s.reference === active);
+  const item = active != null ? journey.inspiration[active] : null;
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <div>
-        <SectionTitle>Scriptures from the planner</SectionTitle>
+        <SectionTitle>{journey.id === "faith" ? "Scriptures from the planner" : "Statements to reflect on"}</SectionTitle>
         <ul className="grid gap-2 sm:grid-cols-2">
-          {PLANNER_SCRIPTURES.map((s) => (
-            <li key={s.reference}><button type="button" onClick={() => setActive(s.reference)} aria-pressed={active === s.reference} className={cx("h-full w-full rounded-2xl border p-3 text-left", active === s.reference ? "border-gold bg-gold-soft/50" : "border-line bg-surface hover:border-gold/60")}>
-              <span className="block leading-snug">“{s.text}”</span><span className="text-xs font-bold text-tan-ink">{s.reference}</span>
+          {journey.inspiration.map((s, i) => (
+            <li key={i}><button type="button" onClick={() => setActive(i)} aria-pressed={active === i} className={cx("h-full w-full rounded-lg border p-3 text-left", active === i ? "border-gold bg-gold-soft/50" : "border-line bg-surface hover:border-gold/60")}>
+              <span className="block leading-snug">“{s.text}”</span>{s.source && <span className="text-xs font-bold text-tan-ink">{s.source}</span>}
             </button></li>
           ))}
         </ul>
       </div>
       <div className="space-y-4">
         <Card>
-          <p className="eyebrow mb-2">Scripture reflection</p>
-          {verse ? <ScriptureQuote text={verse.text} reference={verse.reference} /> : <p className="text-sm text-muted">Choose a verse to reflect on.</p>}
-          {verse && (
-            <form className="mt-3 space-y-3" onSubmit={(e) => { e.preventDefault(); if (body.trim() && insert("reflections", { kind: "scripture", scripture_ref: verse.reference, title: verse.text, body: body.trim(), goal_id: goalId || null })) { setBody(""); setGoalId(""); } }}>
-              <label htmlFor="sr-body" className="block text-sm font-medium">What is God saying to you through this verse?</label>
+          <p className="eyebrow mb-2">{journey.terms.reflectionTab} reflection</p>
+          {item ? <InspirationQuote item={item} /> : <p className="text-sm text-muted">Choose one to reflect on.</p>}
+          {item && (
+            <form className="mt-3 space-y-3" onSubmit={(e) => { e.preventDefault(); if (body.trim() && insert("reflections", { kind: "scripture", scripture_ref: item.source, title: item.text, body: body.trim(), goal_id: goalId || null })) { setBody(""); setGoalId(""); } }}>
+              <label htmlFor="sr-body" className="block text-sm font-medium">{journey.terms.reflectionQuestion}</label>
               <textarea id="sr-body" className="field min-h-28" value={body} onChange={(e) => setBody(e.target.value)} />
               <SelectField label="Connect to a goal" value={goalId} onChange={setGoalId} options={[{ value: "", label: "None" }, ...goals.map((g) => ({ value: g.id, label: g.title }))]} />
               <Button type="submit" variant="primary">Save reflection</Button>
@@ -276,7 +364,7 @@ function ScriptureTab() {
         </Card>
         {list.map((r) => (
           <Card key={r.id} className="!p-4">
-            <div className="flex items-start justify-between gap-2"><p className="text-xs font-semibold text-gold-ink">{r.scripture_ref}</p><IconButton label="Delete reflection" onClick={() => remove("reflections", r.id)}><Trash2 size={14} /></IconButton></div>
+            <div className="flex items-start justify-between gap-2"><p className="text-xs font-bold text-tan-ink">{r.scripture_ref ?? (r.title ? `“${r.title}”` : "")}</p><IconButton label="Delete reflection" onClick={() => remove("reflections", r.id)}><Trash2 size={14} /></IconButton></div>
             <AutoField multiline hideLabel label="Reflection" value={r.body} onSave={(v) => patch("reflections", r.id, { body: v })} />
           </Card>
         ))}
@@ -286,21 +374,25 @@ function ScriptureTab() {
 }
 
 function GrowthTab() {
+  const journey = useJourney();
   const data = useStore((s) => s.data);
-  const spiritualTop = data.life_categories.filter((c) => /spirit|faith/i.test(c.name)).map((c) => c.id);
-  const spiritualCats = new Set([...spiritualTop, ...data.life_categories.filter((c) => c.parent_id && spiritualTop.includes(c.parent_id)).map((c) => c.id)]);
-  const spiritualThemes = new Set(data.themes.filter((t) => /spirit|faith|god/i.test(t.name)).map((t) => t.id));
-  const goals = data.goals.filter((g) => (g.category_id && spiritualCats.has(g.category_id)) || data.goal_themes.some((gt) => gt.goal_id === g.id && spiritualThemes.has(gt.theme_id)) || /god|pray|bible|faith|church/i.test(g.title));
+  const faith = journey.id === "faith";
+  const areaTop = data.life_categories.filter((c) => (faith ? /spirit|faith/i : /career|learn/i).test(c.name)).map((c) => c.id);
+  const cats = new Set([...areaTop, ...data.life_categories.filter((c) => c.parent_id && areaTop.includes(c.parent_id)).map((c) => c.id)]);
+  const themeRe = faith ? /spirit|faith|god/i : /growth|learn|personal|habit/i;
+  const titleRe = faith ? /god|pray|bible|faith|church/i : /learn|read|book|habit|course|skill|values|grow/i;
+  const themes = new Set(data.themes.filter((t) => themeRe.test(t.name)).map((t) => t.id));
+  const goals = data.goals.filter((g) => (g.category_id && cats.has(g.category_id)) || data.goal_themes.some((gt) => gt.goal_id === g.id && themes.has(gt.theme_id)) || titleRe.test(g.title));
   return (
     <div className="space-y-4">
-      <p className="text-muted">Goals connected to your spiritual growth — from your Spiritual life area, faith themes, or goals about prayer and Scripture.</p>
-      {goals.length === 0 ? <EmptyState title="No spiritual growth goals yet" action={<Link href="/goals?new=1" className="underline">Create one</Link>} /> : (
+      <p className="text-muted">{journey.terms.growthGoalsIntro}</p>
+      {goals.length === 0 ? <EmptyState title={`No ${journey.terms.growthGoals.toLowerCase()} goals yet`} action={<Link href="/goals?new=1" className="underline">Create one</Link>} /> : (
         <ul className="grid gap-4 md:grid-cols-2">
           {goals.map((g) => (
             <li key={g.id}><Card className="!p-5">
               <Link href={`/goals/${g.id}`} className="display text-2xl hover:text-gold-ink">{g.title}</Link>
               <div className="mt-2 flex items-center gap-3"><ProgressBar value={goalProgress(g, data.milestones)} label={`${g.title} progress`} /><span className="text-sm">{goalProgress(g, data.milestones)}%</span></div>
-              {g.scripture_text && <p className="mt-3 text-sm italic text-muted">“{g.scripture_text}” — {g.scripture_ref}</p>}
+              {g.scripture_text && <p className="mt-3 text-sm italic text-muted">“{g.scripture_text}”{g.scripture_ref ? ` — ${g.scripture_ref}` : ""}</p>}
               {g.prayer && <p className="mt-2 text-sm">{g.prayer}</p>}
             </Card></li>
           ))}
@@ -398,7 +490,7 @@ function CircleTab() {
           </Card>
         </li>
       </ul>
-      <ScriptureQuote text="The counsel of the LORD, that shall stand." reference="Proverbs 19:21" />
+      <PageInspiration slot="circle" />
       <ScheduleCheckins partner={schedule} onClose={() => setSchedule(null)} today={today} />
     </div>
   );

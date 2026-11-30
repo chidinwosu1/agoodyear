@@ -4,15 +4,16 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowRight, CalendarPlus, NotebookPen, Plus, Sparkles, Target, Trophy } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { useFocusMonth, useGoalsById, useToday } from "@/lib/hooks";
+import { useFocusMonth, useGoalsById, useJourney, useToday } from "@/lib/hooks";
 import { activityStats, goalProgress, monthProgress, yearSummary } from "@/lib/progress";
 import { addDays, diffDays, formatDate, weekForDate } from "@/lib/dates";
 import { occurrences } from "@/lib/recurrence";
 import { MONTH_NAMES, MONTH_SHORT, PRINCIPLES, REFLECTION_PROMPTS } from "@/content/planner";
-import { suggestedWeeklyScripture } from "@/content/scriptures";
+import { weeklyInspiration } from "@/content/journeys";
+import { InspirationQuote } from "@/components/inspiration";
 import { ActivityRow, HabitRow, useActivityEditor } from "@/components/activities";
 import { QuickWishModal } from "@/components/quick-wish";
-import { Badge, Button, Card, cx, EmptyState, LinkButton, ProgressBar, ProgressRing, ScriptureQuote, SectionTitle } from "@/components/ui";
+import { Badge, Button, Card, cx, EmptyState, LinkButton, ProgressBar, ProgressRing, SectionTitle } from "@/components/ui";
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -27,6 +28,7 @@ export default function HomePage() {
   const focusMonth = useFocusMonth();
   const goalsById = useGoalsById();
   const editor = useActivityEditor();
+  const journey = useJourney();
   const [wishOpen, setWishOpen] = useState(false);
 
   const summary = useMemo(() => yearSummary(data), [data]);
@@ -65,8 +67,9 @@ export default function HomePage() {
   }, [data, today]);
 
   const dayIndex = Math.max(0, diffDays(today, `${plan.year}-01-01`));
-  const weekScripture = suggestedWeeklyScripture(Math.floor(dayIndex / 7));
-  const prompt = REFLECTION_PROMPTS[Math.floor(dayIndex / 7) % REFLECTION_PROMPTS.length];
+  const weekScripture = weeklyInspiration(journey, Math.floor(dayIndex / 7));
+  const basePrompt = REFLECTION_PROMPTS[Math.floor(dayIndex / 7) % REFLECTION_PROMPTS.length];
+  const prompt = { ...basePrompt, label: journey.promptLabels[basePrompt.key] ?? basePrompt.label };
   const daysUntil = diffDays(`${plan.year}-01-01`, today);
 
   return (
@@ -124,7 +127,7 @@ export default function HomePage() {
                 <p className="text-sm text-muted">Average progress across your active goals. Every step counts.</p>
               </div>
             </div>
-            {plan.scripture_text && <ScriptureQuote text={plan.scripture_text} reference={plan.scripture_ref} className="!bg-surface/70" />}
+            {plan.scripture_text && <InspirationQuote label={journey.terms.inspirationOfYear} item={{ text: plan.scripture_text, source: plan.scripture_ref }} />}
           </div>
         </div>
       </section>
@@ -162,9 +165,9 @@ export default function HomePage() {
 
         {/* Reflection prompt */}
         <Card className="bg-blush-soft/50">
-          <p className="eyebrow">This week's Scripture</p>
+          <p className="eyebrow">{journey.terms.inspirationOfWeek}</p>
           <blockquote className="mt-2 text-xl leading-snug">“{weekScripture.text}”</blockquote>
-          <p className="mt-1 text-xs font-bold text-tan-ink">{weekScripture.reference} · KJV</p>
+          {weekScripture.source && <p className="mt-1 text-xs font-bold text-tan-ink">{weekScripture.source}{journey.terms.showReference ? " · KJV" : ""}</p>}
           <div className="mt-5 border-t border-line pt-4">
             <p className="eyebrow">Reflect</p>
             <p className="mt-1 font-medium">{prompt.label}</p>

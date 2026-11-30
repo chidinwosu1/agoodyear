@@ -15,7 +15,7 @@ const on = (prefs: ReminderPrefs, k: ReminderKind) => prefs[k]?.enabled !== fals
 const lead = (prefs: ReminderPrefs, k: ReminderKind, d: number) => prefs[k]?.lead_days ?? d;
 
 /** Gentle, encouraging in-app reminders. Language is never guilt-based: overdue items are "ready when you are". */
-export function computeReminders(data: PlanData, prefs: ReminderPrefs, today: ISODate, year: number): Reminder[] {
+export function computeReminders(data: PlanData, prefs: ReminderPrefs, today: ISODate, year: number, copy: { reminderTitle: string; reminderDetail: string } = { reminderTitle: "Begin with God", reminderDetail: "Take a quiet moment with today's Scripture." }): Reminder[] {
   const out: Reminder[] = [];
   const dismissed = new Set(data.notifications.filter((n) => n.dismissed_at || (n.snoozed_until && n.snoozed_until > today)).map((n) => n.key));
 
@@ -60,7 +60,7 @@ export function computeReminders(data: PlanData, prefs: ReminderPrefs, today: IS
     const hasPrimary = data.goal_months.some((gm) => gm.month === target && gm.role === "primary");
     if (inYear && (!mp?.theme_text || !hasPrimary)) out.push({ key: `monthplan:${year}-${target}`, kind: "monthly_planning", title: `Set your focus for ${MONTH_NAMES[target - 1]}`, detail: "One theme. One clear goal.", href: `/plan/${target}`, date: today });
   }
-  if (on(prefs, "devotional")) out.push({ key: `devotional:${today}`, kind: "devotional", title: "Begin with God", detail: "Take a quiet moment with today's Scripture.", href: "/faith", date: today });
+  if (on(prefs, "devotional")) out.push({ key: `devotional:${today}`, kind: "devotional", title: copy.reminderTitle, detail: copy.reminderDetail, href: "/faith", date: today });
   if (on(prefs, "reflection")) {
     const dow = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, Number(today.slice(8))).getDay();
     if (inYear && (dow === 0 || dow === 6) && !data.reflections.some((r) => r.kind === "weekly" && r.period_key === week.start))
@@ -75,7 +75,7 @@ export const REMINDER_LABELS: Record<ReminderKind, { label: string; hasLead: boo
   deadlines: { label: "Goal & milestone deadlines", hasLead: true },
   weekly_planning: { label: "Weekly planning", hasLead: false },
   monthly_planning: { label: "Monthly planning", hasLead: false },
-  devotional: { label: "Devotional reading", hasLead: false },
+  devotional: { label: "Daily devotional or reflection", hasLead: false },
   checkins: { label: "Accountability check-ins", hasLead: true },
   reflection: { label: "Reflection sessions", hasLead: false },
 };

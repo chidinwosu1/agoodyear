@@ -58,3 +58,11 @@ export function useTopCategory() {
     };
   }, [cats]);
 }
+
+import { getJourney, type JourneyContent } from "@/content/journeys";
+
+/** The user's active guided journey (content and terminology). Switching never changes data. */
+export function useJourney(): JourneyContent {
+  const id = useStore((s) => s.profile?.journey);
+  return getJourney(id);
+}

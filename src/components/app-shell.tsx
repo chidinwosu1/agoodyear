@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { Bell, BookHeart, CalendarDays, CheckCircle2, Cloud, Ellipsis, Home, Map, NotebookPen, Settings, Sparkles, Target } from "lucide-react";
+import { Bell, BookHeart, CalendarDays, Compass, CheckCircle2, Cloud, Ellipsis, Home, Map, NotebookPen, Settings, Sparkles, Target } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { computeReminders } from "@/lib/reminders";
-import { useFocusMonth, useToday } from "@/lib/hooks";
+import { useFocusMonth, useJourney, useToday } from "@/lib/hooks";
 import { cx, IconButton, Skeleton } from "./ui";
 import { isSupabaseConfigured } from "@/lib/backend";
 
@@ -68,7 +68,8 @@ function Reminders() {
   const insert = useStore((s) => s.insert);
   const today = useToday();
   const [open, setOpen] = useState(false);
-  const reminders = useMemo(() => computeReminders(data, prefs, today, year), [data, prefs, today, year]);
+  const journey = useJourney();
+  const reminders = useMemo(() => computeReminders(data, prefs, today, year, journey.terms), [data, prefs, today, year, journey]);
   const pathname = usePathname();
   useEffect(() => setOpen(false), [pathname]);
 
@@ -110,6 +111,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [more, setMore] = useState(false);
   const focusMonth = useFocusMonth();
+  const journey = useJourney();
   useEffect(() => setMore(false), [pathname]);
 
   useEffect(() => {
@@ -139,8 +141,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const mobilePrimary = NAV.slice(0, 5);
-  const mobileMore = [...NAV.slice(5), { href: "/settings", label: "Settings", icon: Settings }];
+  const nav = NAV.map((n) => (n.href === "/faith" ? { ...n, label: journey.short, icon: journey.id === "faith" ? BookHeart : Compass } : n));
+  const mobilePrimary = nav.slice(0, 5);
+  const mobileMore = [...nav.slice(5), { href: "/settings", label: "Settings", icon: Settings }];
 
   return (
     <div className="lg:grid lg:grid-cols-[15.5rem_1fr]" style={railStyle(focusMonth)}>
@@ -148,7 +151,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="no-print sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface/60 px-4 py-6 lg:flex">
         <Logo />
         <nav aria-label="Primary" className="mt-8 flex flex-1 flex-col gap-1">
-          {NAV.map((n) => (
+          {nav.map((n) => (
             <Link key={n.href} href={n.href} aria-current={isActive(pathname, n.href) ? "page" : undefined}
               className={cx("flex items-center gap-3 rounded-xl px-4 py-2.5 text-[0.95rem] font-medium transition", isActive(pathname, n.href) ? "bg-ink text-bg" : "text-muted hover:bg-surface-2 hover:text-ink")}>
               <n.icon size={18} aria-hidden /> {n.label}
@@ -158,7 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Link href="/settings" aria-current={isActive(pathname, "/settings") ? "page" : undefined} className={cx("flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium", isActive(pathname, "/settings") ? "bg-ink text-bg" : "text-muted hover:bg-surface-2")}>
           <Settings size={18} aria-hidden /> Settings
         </Link>
-        <p className="mt-4 px-4 text-[0.66rem] font-bold tracking-[0.12em] text-label">FAITH / INTENTION / ACTION / GROWTH</p>
+        <p className="mt-4 px-4 text-[0.66rem] font-bold tracking-[0.12em] text-label">{journey.principles.join(" / ").toUpperCase()}</p>
       </aside>
 
       <div className="flex min-h-dvh min-w-0 flex-col">
@@ -174,7 +177,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="page-rail flex-1">
           <main id="main" className="mx-auto max-w-6xl px-5 pb-10 pt-7 sm:px-8">{children}</main>
           <footer className="no-print mx-auto flex max-w-6xl items-center justify-between border-t border-line px-5 py-4 text-[0.68rem] font-bold tracking-[0.12em] text-label sm:px-8">
-            <span>FAITH / INTENTION / ACTION / GROWTH</span>
+            <span>{journey.principles.join(" / ").toUpperCase()}</span>
             <span className="hidden sm:inline">DREAM · PLAN · PRAY · ACHIEVE</span>
           </footer>
         </div>

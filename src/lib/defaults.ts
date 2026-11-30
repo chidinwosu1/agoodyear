@@ -51,13 +51,13 @@ export function makePlan(year: number, fields: Partial<AnnualPlan> = {}): Annual
   const t = now();
   return {
     id: uid(), year, vision: null, word_of_year: null, scripture_ref: null, scripture_text: null, good_year_answer: null,
-    focus_areas: [], onboarding_step: 0, onboarding_complete: false, created_at: t, updated_at: t, ...fields,
+    focus_areas: [], core_values: [], onboarding_step: 0, onboarding_complete: false, created_at: t, updated_at: t, ...fields,
   };
 }
 
 export function defaultProfile(id: string, firstName: string | null, timezone: string): Profile {
   return {
-    id, first_name: firstName, timezone, color_mode: "system", ai_consent: false, active_plan_id: null,
+    id, first_name: firstName, timezone, color_mode: "system", ai_consent: false, active_plan_id: null, journey: "faith",
     reminder_prefs: {
       activities: { enabled: true, lead_days: 1 },
       deadlines: { enabled: true, lead_days: 7 },

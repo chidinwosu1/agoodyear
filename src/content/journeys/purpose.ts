@@ -1,0 +1,133 @@
+import type { JourneyContent } from "./types";
+
+/** Original statements written for The Good Year. They are intentionally unattributed. */
+const STATEMENTS = [
+  "Live on purpose, one intentional step at a time.",
+  "Small, consistent actions shape the life you want.",
+  "Your values are your compass. Let them set the direction.",
+  "Progress matters more than perfection.",
+  "Clarity comes from action, not from waiting.",
+  "Make room for what matters most by saying no to what doesn't.",
+  "Become someone who keeps the promises you make to yourself.",
+  "Rest is part of the work, not a reward for finishing it.",
+  "Every season has its purpose. Honor the one you're in.",
+  "Write the vision down. Then begin.",
+  "Courage is taking the next step before you feel ready.",
+  "Growth is quiet and daily, and often invisible. Keep going.",
+  "Celebrate how far you've come, then choose the next mile.",
+  "Who you are becoming matters more than what you finish.",
+  "Begin with intention. End with gratitude.",
+  "Your time is your life. Spend it on what you value.",
+];
+
+export const CORE_VALUES = [
+  "Authenticity", "Adventure", "Balance", "Compassion", "Courage", "Creativity", "Curiosity", "Discipline", "Excellence",
+  "Faith", "Family", "Freedom", "Generosity", "Gratitude", "Growth", "Health", "Honesty", "Humility", "Integrity", "Joy",
+  "Justice", "Kindness", "Leadership", "Learning", "Love", "Loyalty", "Peace", "Purpose", "Resilience", "Respect",
+  "Service", "Simplicity", "Stewardship", "Wisdom",
+];
+
+export const purposeJourney: JourneyContent = {
+  id: "purpose",
+  name: "The Purpose Journey",
+  subtitle: "Begin with Intention",
+  short: "Purpose",
+  description: "Plan your year around your values, self-discovery, intentional living and personal growth.",
+  principles: ["Purpose", "Intention", "Action", "Growth"],
+  terms: {
+    sectionTitle: "Begin with Intention",
+    sectionSubtitle: "Clarify what you value, reflect on who you're becoming, and live each month on purpose.",
+    journal: "Intention journal",
+    journalNew: "New intention",
+    journalPlaceholder: "This season, I intend to…",
+    journalItem: "intention",
+    answered: "Realized",
+    answeredPlural: "Realized intentions",
+    answeredHow: "How did it come to life?",
+    inspiration: "Inspiration",
+    inspirationOfYear: "Guiding statement",
+    inspirationOfMonth: "Intention of the month",
+    inspirationOfWeek: "This week's intention",
+    monthlyCommitment: "My commitment this month",
+    monthlyCommitmentPlaceholder: "This month I commit to…",
+    goalInspirationCard: "Inspiration & affirmation",
+    goalAffirmation: "Personal affirmation",
+    goalJournalList: "Intentions for this goal",
+    growthGoals: "Personal growth",
+    growthGoalsIntro: "Goals connected to who you're becoming — learning, character, habits and the values you chose for this year.",
+    reflectionTab: "Inspiration",
+    reflectionQuestion: "What does this mean for how you want to live right now?",
+    reminderTitle: "Begin with intention",
+    reminderDetail: "Take a moment to reconnect with your values.",
+    showReference: false,
+  },
+  promptLabels: {
+    spiritual: "Where did I live my values?",
+    wins: "Wins & breakthroughs",
+  },
+  inspiration: STATEMENTS.map((text) => ({ text, source: null })),
+  slots: { wishlist: 0, focus: 5, plan: 9, circle: 10, "reflect-weekly": 11, "reflect-annual": 12, goals: 1, calendar: 15 },
+  onboarding: {
+    welcomeTitle: "Your Good Year Begins Here",
+    welcomeBody: "A place for your hopes, your plans, and the steps that bring them to life — guided by what matters most to you.",
+    visionTitle: "Picture the person you're becoming.",
+    visionHint: "In a few sentences, describe the year you want to live and who you want to be by the end of it.",
+    inspirationTitle: "Choose a guiding statement for your year.",
+    inspirationHint: "Pick one that speaks to you, or write your own mantra.",
+    askValues: true,
+  },
+  exercises: [
+    {
+      id: "core-values",
+      title: "Discover your core values",
+      summary: "Find the values that make your decisions easier and your goals more meaningful.",
+      prompts: [
+        { key: "alive", label: "Think of a time you felt most alive. What was happening, and what did it say about you?" },
+        { key: "frustration", label: "What frustrates you deeply? Which value is being stepped on?" },
+        { key: "seen", label: "Which values do you most want people to see in how you live?" },
+        { key: "decisions", label: "How will these values guide one decision this month?" },
+      ],
+    },
+    {
+      id: "future-self",
+      title: "A letter from your future self",
+      summary: "Write from December 31 back to today.",
+      prompts: [
+        { key: "proud", label: "It's December 31. What happened this year that you're proud of?" },
+        { key: "time", label: "How did you spend your time and energy?" },
+        { key: "thanks", label: "What would future you thank you for starting now?" },
+      ],
+    },
+    {
+      id: "life-wheel",
+      title: "Life wheel check-in",
+      summary: "Look at each area of life: where you are today and where you want to be.",
+      prompts: [
+        { key: "spiritual", label: "Spiritual and inner life" },
+        { key: "physical", label: "Physical health and energy" },
+        { key: "relational", label: "Relationships" },
+        { key: "financial", label: "Finances" },
+        { key: "career", label: "Career and work" },
+      ],
+    },
+    {
+      id: "strengths-energy",
+      title: "Strengths and energy",
+      summary: "Notice what fuels you and what drains you, so you can plan with it in mind.",
+      prompts: [
+        { key: "energy", label: "Which activities give you energy?" },
+        { key: "drain", label: "What drains you?" },
+        { key: "strengths", label: "What strengths do others see in you?" },
+      ],
+    },
+  ],
+  brainstorm: {
+    Spiritual: [
+      "What gives your life meaning and direction?",
+      "How would you like to care for your inner life — stillness, reflection, mindfulness?",
+      "Which values do you want to live more fully this year?",
+      "How would you like to contribute to something bigger than yourself?",
+    ],
+  },
+  devotionals: false,
+};

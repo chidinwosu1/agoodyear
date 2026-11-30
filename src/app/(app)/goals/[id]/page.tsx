@@ -9,13 +9,13 @@ import { deferGoalToNextYear, deleteGoal, moveGoalToMonth, setGoalStatus, setGoa
 import { activityStats, goalProgress } from "@/lib/progress";
 import { priorityScore, recommendedGroup, SCORE_FACTORS } from "@/lib/planning";
 import { FOCUS_QUESTIONS, MONTH_NAMES, MONTH_SHORT, PRIORITY_GROUPS, STATUS_LABELS } from "@/content/planner";
-import { PLANNER_SCRIPTURES, findScripture } from "@/content/scriptures";
+import { InspirationPicker, InspirationQuote } from "@/components/inspiration";
 import type { Goal, GoalStatus, Milestone, PriorityGroup } from "@/lib/types";
 import { ActivityRow, HabitRow, useActivityEditor } from "@/components/activities";
 import { useCategoryOptions } from "@/components/quick-wish";
 import { statusTone } from "@/components/goal-bits";
-import { AutoField, Badge, Button, Card, Check, cx, EmptyState, IconButton, ProgressBar, ProgressRing, ScriptureQuote, SectionTitle, SelectField } from "@/components/ui";
-import { useToday } from "@/lib/hooks";
+import { AutoField, Badge, Button, Card, Check, cx, EmptyState, IconButton, ProgressBar, ProgressRing, SectionTitle, SelectField } from "@/components/ui";
+import { useJourney, useToday } from "@/lib/hooks";
 import { formatDate } from "@/lib/dates";
 
 export default function GoalDetailPage() {
@@ -35,6 +35,7 @@ function GoalDetail({ goal, onDeleted }: { goal: Goal; onDeleted: () => void }) 
   const catOptions = useCategoryOptions();
   const editor = useActivityEditor();
   const today = useToday();
+  const journey = useJourney();
   const set = (fields: Partial<Goal>) => patch("goals", goal.id, fields);
 
   const milestones = useMemo(() => data.milestones.filter((m) => m.goal_id === goal.id).sort((a, b) => (a.month ?? 13) - (b.month ?? 13) || a.sort_order - b.sort_order), [data.milestones, goal.id]);
@@ -241,29 +242,23 @@ function GoalDetail({ goal, onDeleted }: { goal: Goal; onDeleted: () => void }) 
 
           {/* Faith */}
           <Card>
-            <SectionTitle>Scripture & prayer</SectionTitle>
-            {goal.scripture_text && <ScriptureQuote text={goal.scripture_text} reference={goal.scripture_ref} className="mb-4" />}
-            <SelectField label="Associated scripture" value={findScripture(goal.scripture_ref ?? "") ? goal.scripture_ref! : ""}
-              onChange={(v) => { const s = findScripture(v); set({ scripture_ref: s?.reference ?? null, scripture_text: s?.text ?? null }); }}
-              options={[{ value: "", label: goal.scripture_ref && !findScripture(goal.scripture_ref) ? `Custom: ${goal.scripture_ref}` : "Choose a verse" }, ...PLANNER_SCRIPTURES.map((s) => ({ value: s.reference, label: `${s.reference} — ${s.text.slice(0, 40)}…` }))]} />
-            <div className="mt-3 grid grid-cols-[8rem_1fr] gap-2">
-              <AutoField label="Reference" value={goal.scripture_ref} onSave={(v) => set({ scripture_ref: v || null })} />
-              <AutoField label="Verse" value={goal.scripture_text} onSave={(v) => set({ scripture_text: v || null })} />
-            </div>
-            <AutoField className="mt-3" multiline label="Personal prayer or affirmation" value={goal.prayer} onSave={(v) => set({ prayer: v || null })} />
+            <SectionTitle>{journey.terms.goalInspirationCard}</SectionTitle>
+            {goal.scripture_text && <InspirationQuote item={{ text: goal.scripture_text, source: goal.scripture_ref }} className="mb-4" />}
+            <InspirationPicker label={`Associated ${journey.terms.inspiration.toLowerCase()}`} text={goal.scripture_text} source={goal.scripture_ref} onChange={(v) => set({ scripture_text: v.text, scripture_ref: v.source })} />
+            <AutoField className="mt-3" multiline label={journey.terms.goalAffirmation} value={goal.prayer} onSave={(v) => set({ prayer: v || null })} />
             <div className="mt-4 border-t border-line pt-4">
-              <p className="mb-2 text-sm font-medium">Prayers for this goal</p>
+              <p className="mb-2 text-sm font-medium">{journey.terms.goalJournalList}</p>
               <ul className="space-y-2 text-sm">
                 {prayers.map((p) => (
                   <li key={p.id} className="flex items-start gap-2">
-                    <Check size="sm" checked={p.answered} onChange={(v) => patch("prayers", p.id, { answered: v, answered_at: v ? new Date().toISOString() : null })} label={p.answered ? "Answered" : "Mark answered"} hideLabel />
+                    <Check size="sm" checked={p.answered} onChange={(v) => patch("prayers", p.id, { answered: v, answered_at: v ? new Date().toISOString() : null })} label={p.answered ? journey.terms.answered : `Mark ${journey.terms.answered.toLowerCase()}`} hideLabel />
                     <span className="flex-1">{p.title && <strong>{p.title}: </strong>}{p.body}</span>
-                    <IconButton label="Delete prayer" onClick={() => remove("prayers", p.id)}><Trash2 size={12} /></IconButton>
+                    <IconButton label={`Delete ${journey.terms.journalItem}`} onClick={() => remove("prayers", p.id)}><Trash2 size={12} /></IconButton>
                   </li>
                 ))}
               </ul>
               <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (insert("prayers", { body: prayer.trim(), goal_id: goal.id })) setPrayer(""); }}>
-                <input aria-label="New prayer for this goal" className="field !py-2" placeholder="Write a prayer…" value={prayer} onChange={(e) => setPrayer(e.target.value)} />
+                <input aria-label={`New ${journey.terms.journalItem} for this goal`} className="field !py-2" placeholder={`Write a ${journey.terms.journalItem}…`} value={prayer} onChange={(e) => setPrayer(e.target.value)} />
                 <Button type="submit" size="sm" variant="soft">Add</Button>
               </form>
               {reflections.length > 0 && <p className="mt-3 text-xs text-muted">{reflections.length} linked {reflections.length === 1 ? "reflection" : "reflections"} · <Link href="/reflections" className="underline">view</Link></p>}

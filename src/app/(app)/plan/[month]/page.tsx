@@ -9,10 +9,11 @@ import { ensureMonthlyPlan, ensureWeeklyPlan, moveGoalToMonth, setPrimaryForMont
 import { activityStats, goalProgress, monthProgress } from "@/lib/progress";
 import { formatDate, lastDayOfMonth, monthGrid, weeksOfMonth, type WeekInfo } from "@/lib/dates";
 import { suggestWeekActivities } from "@/lib/assistant";
-import { useToday } from "@/lib/hooks";
+import { useJourney, useToday } from "@/lib/hooks";
 import { agenda } from "@/lib/agenda";
 import { MONTHLY_EXTRA_PROMPTS, MONTH_NAMES, REFLECTION_PROMPTS, REFLECTION_SETS } from "@/content/planner";
-import { PLANNER_SCRIPTURES, findScripture, suggestedMonthlyScripture, suggestedWeeklyScripture } from "@/content/scriptures";
+import { monthlyInspiration, relabel, weeklyInspiration } from "@/content/journeys";
+import { InspirationPicker, InspirationQuote } from "@/components/inspiration";
 import type { MonthlyPlan } from "@/lib/types";
 import { ActivityRow, HabitRow, useActivityEditor } from "@/components/activities";
 import { railStyle } from "@/components/app-shell";
@@ -51,7 +52,8 @@ function MonthWorkspace() {
   const end = lastDayOfMonth(year, month);
   const acts = data.activities.filter((a) => !a.parent_activity_id && a.scheduled_date && a.scheduled_date >= start && a.scheduled_date <= end).sort((a, b) => a.scheduled_date!.localeCompare(b.scheduled_date!));
   const stats = activityStats(acts);
-  const suggested = suggestedMonthlyScripture(month);
+  const journey = useJourney();
+  const suggested = monthlyInspiration(journey, month);
   const checkin = data.checkins.find((c) => c.date >= start && c.date <= end && c.partner_id === mp?.checkin_partner_id);
 
   function setCheckin(partnerId: string | null, date: string | null) {
@@ -153,12 +155,10 @@ function MonthWorkspace() {
 
         <div className="space-y-6">
           <Card>
-            <SectionTitle>Scripture of the month</SectionTitle>
-            <ScriptureQuote text={mp?.scripture_text ?? suggested.text} reference={mp?.scripture_ref ?? suggested.reference} />
-            <SelectField className="mt-3" label="Choose a scripture" value={mp?.scripture_ref && findScripture(mp.scripture_ref) ? mp.scripture_ref : ""}
-              onChange={(v) => { const s = findScripture(v); set({ scripture_ref: s?.reference ?? null, scripture_text: s?.text ?? null }); }}
-              options={[{ value: "", label: `Suggested: ${suggested.reference}` }, ...PLANNER_SCRIPTURES.map((s) => ({ value: s.reference, label: s.reference }))]} />
-            <AutoField className="mt-3" multiline label="Monthly prayer" value={mp?.prayer} onSave={(v) => set({ prayer: v || null })} placeholder="Lord, this month…" />
+            <SectionTitle>{journey.terms.inspirationOfMonth}</SectionTitle>
+            <InspirationQuote item={mp?.scripture_text ? { text: mp.scripture_text, source: mp.scripture_ref } : suggested} />
+            <div className="mt-3"><InspirationPicker label={`Choose ${journey.terms.inspiration.toLowerCase()}`} text={mp?.scripture_text ?? null} source={mp?.scripture_ref ?? null} suggested={suggested} onChange={(v) => set({ scripture_text: v.text, scripture_ref: v.source })} /></div>
+            <AutoField className="mt-3" multiline label={journey.terms.monthlyCommitment} value={mp?.prayer} onSave={(v) => set({ prayer: v || null })} placeholder={journey.terms.monthlyCommitmentPlaceholder} />
           </Card>
 
           <Card>
@@ -191,7 +191,7 @@ function MonthWorkspace() {
             <SectionTitle>{MONTH_NAMES[month - 1]} / Reflect & Reset</SectionTitle>
             <p className="mb-3 text-sm text-muted">Celebrate progress, learn from obstacles, and carry wisdom forward.</p>
             <ReflectionForm kind="monthly" periodKey={`${year}-${String(month).padStart(2, "0")}`}
-              prompts={[MONTHLY_EXTRA_PROMPTS[0], ...REFLECTION_SETS.monthly.map((k) => REFLECTION_PROMPTS.find((p) => p.key === k)!), MONTHLY_EXTRA_PROMPTS[1], MONTHLY_EXTRA_PROMPTS[2]].filter((p, i, arr) => arr.findIndex((x) => x.key === p.key) === i)} rows={2} />
+              prompts={relabel(journey, [MONTHLY_EXTRA_PROMPTS[0], ...REFLECTION_SETS.monthly.map((k) => REFLECTION_PROMPTS.find((p) => p.key === k)!), MONTHLY_EXTRA_PROMPTS[1], MONTHLY_EXTRA_PROMPTS[2]].filter((p, i, arr) => arr.findIndex((x) => x.key === p.key) === i))} rows={2} />
           </Card>
         </div>
       </div>
@@ -243,7 +243,8 @@ function WeekPanel({ week, primaryGoalId, onEdit, onAdd }: { week: WeekInfo; pri
   const habits = data.recurring_activities.filter((r) => items.some((i) => i.kind === "habit" && i.recurring.id === r.id));
   const stats = activityStats(data.activities.filter((a) => !a.parent_activity_id), data.recurring_activities, { from: week.start, to: week.end });
   const weekOfYear = Math.floor((new Date(week.start).getTime() - new Date(`${year}-01-01`).getTime()) / (7 * 86400000));
-  const verse = suggestedWeeklyScripture(weekOfYear);
+  const journey = useJourney();
+  const verse = weeklyInspiration(journey, weekOfYear);
   const [suggestions, setSuggestions] = useState<string[] | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const monthGoals = data.goal_months.filter((gm) => gm.month === week.month).map((gm) => data.goals.find((g) => g.id === gm.goal_id)).filter(Boolean);
@@ -290,9 +291,9 @@ function WeekPanel({ week, primaryGoalId, onEdit, onAdd }: { week: WeekInfo; pri
 
       <div className="mt-6 rounded-2xl bg-surface-2/60 p-4">
         <p className="eyebrow mb-2">Weekly reflection</p>
-        <ReflectionForm kind="weekly" periodKey={week.start} prompts={REFLECTION_SETS.weekly.map((k) => REFLECTION_PROMPTS.find((p) => p.key === k)!)} rows={2} goalId={goal?.id} />
+        <ReflectionForm kind="weekly" periodKey={week.start} prompts={relabel(journey, REFLECTION_SETS.weekly.map((k) => REFLECTION_PROMPTS.find((p) => p.key === k)!))} rows={2} goalId={goal?.id} />
       </div>
-      <ScriptureQuote className="mt-5" text={verse.text} reference={verse.reference} />
+      <InspirationQuote className="mt-5" item={verse} />
 
       <Modal open={!!suggestions} onClose={() => setSuggestions(null)} title="Suggested activities"
         footer={<><Button variant="ghost" onClick={() => setSuggestions(null)}>Cancel</Button><Button variant="primary" disabled={!picked.length} onClick={addSuggestions}>Add {picked.length} to this week</Button></>}>

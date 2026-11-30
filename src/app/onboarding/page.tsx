@@ -6,9 +6,13 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { Button, cx, Skeleton } from "@/components/ui";
 import { DEFAULT_CATEGORIES, JOURNEY, PRINCIPLES, TAGLINE } from "@/content/planner";
-import { PLANNER_SCRIPTURES } from "@/content/scriptures";
+import { CORE_VALUES, JOURNEY_LIST, getJourney } from "@/content/journeys";
 
-const STEPS = ["welcome", "name", "year", "vision", "word", "scripture", "goodyear", "areas"] as const;
+const BASE_STEPS = ["welcome", "name", "year", "vision", "word", "scripture", "goodyear", "areas"] as const;
+type StepKey = (typeof BASE_STEPS)[number] | "values";
+function stepsFor(askValues: boolean): StepKey[] {
+  return askValues ? ["welcome", "name", "year", "vision", "word", "values", "scripture", "goodyear", "areas"] : [...BASE_STEPS];
+}
 
 function defaultYear() {
   const now = new Date();
@@ -35,6 +39,8 @@ function Onboarding() {
   const [scriptureText, setScriptureText] = useState(editingPlan?.scripture_text ?? "");
   const [goodYear, setGoodYear] = useState(editingPlan?.good_year_answer ?? "");
   const [areas, setAreas] = useState<string[]>(editingPlan?.focus_areas ?? []);
+  const [coreValues, setCoreValues] = useState<string[]>(editingPlan?.core_values ?? []);
+  const journey = getJourney(profile?.journey);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activePlanId, setActivePlanId] = useState<string | null>(editingPlan?.id ?? null);
@@ -43,8 +49,9 @@ function Onboarding() {
     if (phase === "signed_out") router.replace("/login");
   }, [phase, router]);
 
+  const STEPS = stepsFor(journey.onboarding.askValues);
   const total = STEPS.length - 1;
-  const key = STEPS[step];
+  const key = STEPS[Math.min(step, total)];
 
   async function save(nextStep: number, mode: "next" | "finish" | "later" = "next") {
     const finish = mode === "finish";
@@ -75,6 +82,7 @@ function Onboarding() {
           scripture_text: scriptureText.trim() || null,
           good_year_answer: goodYear.trim() || null,
           focus_areas: areas,
+          core_values: coreValues,
           onboarding_step: Math.max(nextStep, 1),
           ...(finish ? { onboarding_complete: true } : {}),
         });
@@ -133,9 +141,23 @@ function Onboarding() {
             <div className="mb-6 overflow-hidden rounded-xl">
               <img src="/brand/logo-lockup.webp" alt="The Good Year — Faith & Purpose Planner. Dream, plan, pray, achieve." className="block w-full" />
             </div>
-            <p className="eyebrow">The Good Year / Begin with God</p>
-            <h1 className="display mt-2 text-[2.4rem] leading-tight">Your Good Year Begins Here</h1>
-            <p className="mt-3 text-lg text-muted">{TAGLINE} A place for your hopes, your plans, and the steps that bring them to life.</p>
+            <p className="eyebrow">The Good Year / {journey.subtitle}</p>
+            <h1 className="display mt-2 text-[2.4rem] leading-tight">{journey.onboarding.welcomeTitle}</h1>
+            <p className="mt-3 text-lg text-muted">{TAGLINE} {journey.onboarding.welcomeBody}</p>
+            <fieldset className="mt-8">
+              <legend className="mb-3 text-sm font-semibold">Choose your journey <span className="font-normal text-muted">· you can switch anytime in Settings</span></legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {JOURNEY_LIST.map((j, i) => (
+                  <button key={j.id} type="button" aria-pressed={journey.id === j.id} onClick={() => void updateProfile({ journey: j.id })}
+                    className={cx("rounded-xl border-2 p-4 text-left transition", journey.id === j.id ? "border-ink bg-surface shadow-card" : "border-line bg-surface/60 hover:border-gold")}>
+                    <span className="mb-2 block h-1.5 w-12" style={{ background: `var(${i === 0 ? "--paint-blue" : "--paint-magenta"})` }} aria-hidden />
+                    <span className="display block text-xl">{j.name}</span>
+                    <span className="text-sm font-semibold text-gold-ink">{j.subtitle}</span>
+                    <span className="mt-1 block text-sm text-muted">{j.description}</span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
             <ol className="mt-8 grid gap-3 sm:grid-cols-2">
               {JOURNEY.map((j, i) => (
                 <li key={j.step} className="rounded-2xl border border-line bg-surface p-4">
@@ -146,7 +168,7 @@ function Onboarding() {
               ))}
             </ol>
             <p className="mt-6 rounded-2xl bg-blush-soft/70 p-4 text-sm">You do not need to have everything figured out on day one. Every question is optional, and you can come back anytime. Progress matters more than perfection.</p>
-            <p className="mt-4 text-xs font-bold tracking-[0.12em] text-label">{PRINCIPLES.join(" / ").toUpperCase()}</p>
+            <p className="mt-4 text-xs font-bold tracking-[0.12em] text-label">{journey.principles.join(" / ").toUpperCase()}</p>
           </div>
         )}
 
@@ -164,7 +186,7 @@ function Onboarding() {
         )}
 
         {key === "vision" && (
-          <Question title="Write the vision." hint="“Write the vision, and make it plain upon tables.” — Habakkuk 2:2. In a few sentences, what do you hope this year becomes?">
+          <Question title={journey.onboarding.visionTitle} hint={journey.onboarding.visionHint}>
             <textarea aria-label="Personal vision for the year" className="field min-h-40 text-lg" autoFocus value={vision} onChange={(e) => setVision(e.target.value)} placeholder="This is the year I…" />
           </Question>
         )}
@@ -175,20 +197,38 @@ function Onboarding() {
           </Question>
         )}
 
+        {key === "values" && (
+          <Question title="Which values will guide your year?" hint="Choose 3–5. You can change them anytime under Purpose → Core values.">
+            <div className="flex flex-wrap gap-2">
+              {CORE_VALUES.map((v) => {
+                const on = coreValues.includes(v);
+                return (
+                  <button key={v} type="button" aria-pressed={on} onClick={() => setCoreValues(on ? coreValues.filter((x) => x !== v) : [...coreValues, v])}
+                    className={cx("rounded-lg border px-3 py-1.5 text-sm transition min-h-10", on ? "border-gold bg-gold-soft font-semibold text-gold-ink" : "border-line bg-surface text-muted hover:text-ink")}>{v}</button>
+                );
+              })}
+            </div>
+            {coreValues.length > 0 && <p className="mt-3 text-sm text-muted">{coreValues.length} chosen</p>}
+          </Question>
+        )}
+
         {key === "scripture" && (
-          <Question title="Is there a Scripture for your year?" hint="Choose one from the planner, or write your own.">
+          <Question title={journey.onboarding.inspirationTitle} hint={journey.onboarding.inspirationHint}>
             <div className="grid max-h-72 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
-              {PLANNER_SCRIPTURES.map((s) => (
-                <button key={s.reference} type="button" aria-pressed={scriptureRef === s.reference} onClick={() => { setScriptureRef(s.reference); setScriptureText(s.text); }}
-                  className={cx("rounded-2xl border p-3 text-left text-sm transition", scriptureRef === s.reference ? "border-gold bg-gold-soft/60" : "border-line bg-surface hover:border-gold/60")}>
-                  <span className="block leading-snug">“{s.text}”</span>
-                  <span className="text-xs font-bold text-tan-ink">{s.reference}</span>
-                </button>
-              ))}
+              {journey.inspiration.map((s, i) => {
+                const on = scriptureText === s.text;
+                return (
+                  <button key={i} type="button" aria-pressed={on} onClick={() => { setScriptureRef(s.source ?? ""); setScriptureText(s.text); }}
+                    className={cx("rounded-lg border p-3 text-left text-sm transition", on ? "border-gold bg-gold-soft/60" : "border-line bg-surface hover:border-gold/60")}>
+                    <span className="block leading-snug">“{s.text}”</span>
+                    {s.source && <span className="text-xs font-bold text-tan-ink">{s.source}</span>}
+                  </button>
+                );
+              })}
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-[10rem_1fr]">
-              <input aria-label="Scripture reference" className="field" placeholder="Reference" value={scriptureRef} onChange={(e) => setScriptureRef(e.target.value)} />
-              <input aria-label="Scripture text" className="field" placeholder="Verse text" value={scriptureText} onChange={(e) => setScriptureText(e.target.value)} />
+              <input aria-label={journey.terms.showReference ? "Scripture reference" : "Source (optional)"} className="field" placeholder={journey.terms.showReference ? "Reference" : "Source (optional)"} value={scriptureRef} onChange={(e) => setScriptureRef(e.target.value)} />
+              <input aria-label={journey.terms.showReference ? "Scripture text" : "Your guiding statement"} className="field" placeholder={journey.terms.showReference ? "Verse text" : "Your own statement"} value={scriptureText} onChange={(e) => setScriptureText(e.target.value)} />
             </div>
           </Question>
         )}

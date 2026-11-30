@@ -1,9 +1,11 @@
 "use client";
 
+import { InspirationQuote, PageInspiration } from "@/components/inspiration";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { ArrowRightCircle, ImagePlus, Lightbulb, Pencil, Plus, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useJourney } from "@/lib/hooks";
 import { convertWishlistToGoal, deleteCategory } from "@/lib/actions";
 import { suggestThemes } from "@/lib/planning";
 import { BRAINSTORM_PROMPTS } from "@/content/planner";
@@ -15,6 +17,8 @@ import { Badge, Button, Card, cx, EmptyState, IconButton, Modal, PageHeader, Scr
 export default function WishlistPage() {
   const cats = useStore((s) => s.data.life_categories);
   const items = useStore((s) => s.data.wishlist_items);
+  const journey = useJourney();
+  const promptsFor = (area: string) => journey.brainstorm?.[area] ?? BRAINSTORM_PROMPTS[area] ?? BRAINSTORM_PROMPTS.Spiritual;
   const tops = useMemo(() => cats.filter((c) => !c.parent_id).sort((a, b) => a.sort_order - b.sort_order), [cats]);
   const [tab, setTab] = useState<string>(() => tops[0]?.id ?? "");
   const [editing, setEditing] = useState<WishlistItem | null>(null);
@@ -57,7 +61,7 @@ export default function WishlistPage() {
                 </ul>
               </Card>
             )}
-            <CategorySection category={top} label={`General ${top.name.toLowerCase()} dreams`} onEdit={setEditing} prompts={BRAINSTORM_PROMPTS[top.name] ?? []} />
+            <CategorySection category={top} label={`General ${top.name.toLowerCase()} dreams`} onEdit={setEditing} prompts={promptsFor(top.name)} />
             {subs.map((c) => <CategorySection key={c.id} category={c} label={c.name} onEdit={setEditing} />)}
             <div className="flex flex-wrap gap-2">
               <Button size="sm" onClick={() => setCatModal({ parent: top.id })}><Plus size={14} /> Add a category to {top.name}</Button>
@@ -68,7 +72,7 @@ export default function WishlistPage() {
             <Card className="bg-blush-soft/40">
               <p className="eyebrow mb-2 flex items-center gap-1.5"><Lightbulb size={14} /> Need a spark?</p>
               <ul className="space-y-2 text-sm">
-                {(BRAINSTORM_PROMPTS[top.name] ?? BRAINSTORM_PROMPTS.Spiritual).map((p) => <li key={p}>• {p}</li>)}
+                {promptsFor(top.name).map((p) => <li key={p}>• {p}</li>)}
               </ul>
             </Card>
             {themeIdeas.length > 0 && (
@@ -80,7 +84,7 @@ export default function WishlistPage() {
                 <Link href="/goals/themes" className="mt-3 inline-block text-sm text-gold-ink hover:underline">Organize into themes →</Link>
               </Card>
             )}
-            <ScriptureQuote text="Delight thyself also in the LORD; and he shall give thee the desires of thine heart." reference="Psalm 37:4" />
+            <PageInspiration slot="wishlist" />
             <p className="text-center text-sm text-muted">Ready to choose? <Link href="/goals/focus" className="text-gold-ink underline">Choose your focus</Link></p>
           </aside>
         </div>

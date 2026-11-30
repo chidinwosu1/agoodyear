@@ -200,3 +200,49 @@ test("sample data loads a complete, explorable year", async ({ page }, info) => 
   await page.getByRole("button", { name: "Reject & go back" }).click();
   await expect(page.getByRole("button", { name: /Preview my plan/ })).toBeVisible();
 });
+
+test("users can choose the Purpose journey and switch journeys without losing anything", async ({ page }, info) => {
+  await signUp(page, "Jo", `jo+${info.project.name}-${Date.now()}@example.com`);
+  await page.getByRole("button", { name: /The Purpose Journey/ }).click();
+  await expect(page.getByRole("heading", { name: "Your Good Year Begins Here" })).toBeVisible();
+  await expect(page.getByText("The Good Year / Begin with Intention")).toBeVisible();
+  await page.getByRole("button", { name: /Start my plan/ }).click();
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await page.getByLabel("Planning year").fill("2032");
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await expect(page.getByRole("heading", { name: "Picture the person you're becoming." })).toBeVisible();
+  await page.getByRole("button", { name: /Continue/ }).click(); // vision
+  await page.getByRole("button", { name: /Continue/ }).click(); // word
+  await expect(page.getByRole("heading", { name: "Which values will guide your year?" })).toBeVisible();
+  await page.getByRole("button", { name: "Courage", exact: true }).click();
+  await page.getByRole("button", { name: "Integrity", exact: true }).click();
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await expect(page.getByRole("heading", { name: "Choose a guiding statement for your year." })).toBeVisible();
+  await page.getByRole("button", { name: /Live on purpose/ }).click();
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await page.getByRole("button", { name: /Start dreaming/ }).click();
+  await page.waitForURL("**/wishlist");
+  await page.getByRole("tab", { name: "Physical" }).click();
+  const box = page.getByRole("textbox", { name: "Add to Fitness" });
+  await box.fill("Run a half marathon");
+  await box.press("Enter");
+
+  await page.goto("/faith?tab=values");
+  await expect(page.getByRole("heading", { name: "Begin with Intention" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Courage", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/");
+  await expect(page.getByText("Live on purpose, one intentional step at a time.").first()).toBeVisible();
+
+  // Switch to the Faith journey — everything stays
+  await page.goto("/settings");
+  await page.getByRole("button", { name: /The Faith Journey/ }).click();
+  await page.waitForTimeout(800);
+  await page.goto("/faith");
+  await expect(page.getByRole("heading", { name: "Begin with God" })).toBeVisible();
+  await page.goto("/wishlist");
+  await page.getByRole("tab", { name: "Physical" }).click();
+  await expect(page.getByText("Run a half marathon")).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByText("Live on purpose, one intentional step at a time.").first()).toBeVisible(); // the chosen statement is kept
+});
