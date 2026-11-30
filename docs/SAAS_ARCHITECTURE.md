@@ -1,6 +1,11 @@
 # The Good Year — Commercial SaaS Architecture & Scaling Plan
 
-Status: **proposal for approval**. Nothing here provisions paid infrastructure or enables live payments. Every item marked **🔒 Approval** needs your explicit go-ahead first.
+Status: **roadmap approved (30 Nov 2026)**. Owner decisions so far:
+- Modular monolith.
+- 7-day free trial with **no card required**.
+- Build and test on **free tiers first**, moving to paid plans at launch.
+
+Nothing here provisions paid infrastructure or enables live payments. Every item marked **🔒 Approval** still needs your explicit go-ahead.
 
 Pricing in this document follows your latest instruction: **$5.00/month or $29.99/year, 7-day free trial, both journeys included**. This replaces the earlier $2/$20 figures.
 
@@ -242,9 +247,9 @@ create view entitlements as            -- the one place access is decided
 
 ## 5. Billing design (Stripe, test mode until 🔒 approved)
 
-**Flow.**
-1. Sign up.
-2. The 7-day trial starts: a Stripe Checkout session in `subscription` mode with `trial_period_days` taken from `billing_plans`, and payment method collected up front (configurable).
+**Flow** (implemented, test mode):
+1. Sign up. The **7-day free trial starts with no card**; the trial clock (`profiles.trial_started_at`) can only be set by the server.
+2. The user subscribes from Plan & billing through Stripe Checkout in `subscription` mode, with promotion codes allowed. Any remaining trial days carry over (`trial_end`), so nobody is charged early.
 3. Webhooks keep `subscriptions` current.
 4. The app checks `entitlements.has_access` on the server.
 5. "Manage billing" opens the **Customer Portal** (cancel, change monthly ↔ annual, update card, invoices).
@@ -446,8 +451,8 @@ Aggregates only, computed nightly into `metrics_daily` (plus live counts where c
 | Phase | Scope | Acceptance criteria |
 | --- | --- | --- |
 | **P0 · MVP** (done) | Planning engine, journeys, branding, tests | 28 unit + 6 e2e tests green; acceptance criteria in README |
-| **P1 · Production foundation** | Staging/prod Supabase projects 🔒, Vercel project 🔒, CI pipeline, Sentry, `src/server/*` modules, server actions for writes, route-scoped queries + pagination, email verification / reset / Google + Apple OAuth, roles + audit log, rate limits, CSP, Storage for images, Demo Mode dev-only | No page loads more than its screen needs (Home ≤ 1 month of activities). All writes pass server authorization. RLS suite green in CI. Lighthouse mobile ≥ 90 on Home. Zero high findings in a security review. |
-| **P2 · Billing (test mode)** | `billing_plans`, Checkout, Portal, webhooks + idempotency, entitlements, 7-day trial, promo codes, comp grants, referral discounts, paywall that never deletes data | A user can trial, subscribe monthly or annually, switch, cancel and resubscribe in Stripe test mode. A failed card enters `past_due` with grace. Duplicate webhooks don't double-apply. Price and trial changes need no deploy. |
+| **P1 · Production foundation** — *in progress: CI, CSP/security headers, password reset, email confirmation done* | Staging/prod Supabase projects 🔒, Vercel project 🔒, CI pipeline, Sentry, `src/server/*` modules, server actions for writes, route-scoped queries + pagination, email verification / reset / Google + Apple OAuth, roles + audit log, rate limits, CSP, Storage for images, Demo Mode dev-only | No page loads more than its screen needs (Home ≤ 1 month of activities). All writes pass server authorization. RLS suite green in CI. Lighthouse mobile ≥ 90 on Home. Zero high findings in a security review. |
+| **P2 · Billing (test mode)** — *core done: trial without card, entitlements + RLS gating, Checkout, Portal, verified idempotent webhooks, configurable plans; remaining: comp-grant admin UI, referral discounts (P4)* | `billing_plans`, Checkout, Portal, webhooks + idempotency, entitlements, 7-day trial, promo codes, comp grants, referral discounts, paywall that never deletes data | A user can trial, subscribe monthly or annually, switch, cancel and resubscribe in Stripe test mode. A failed card enters `past_due` with grace. Duplicate webhooks don't double-apply. Price and trial changes need no deploy. |
 | **P3 · Notifications & retention** | Provider 🔒, queue + cron, preferences UI, digests, weekly review, monthly planning, celebrations, carry-forward wizard | Each type can be turned off. Sends are idempotent per user per period. Quiet hours respected per time zone. Marketing mail only with consent. |
 | **P4 · Growth** | Referral links and attribution, partners, invitations, share cards, landing pages, SEO, campaigns | A referred sign-up is attributed and rewarded after first payment. A share link shows only opted-in fields and can be revoked. Marketing pages score ≥ 95 SEO in Lighthouse. |
 | **P5 · Admin & analytics** | `/admin` with MFA, metrics with definitions, `metrics_daily`, cost entries, budget alerts | Every metric shows its definition and source. Unavailable metrics say so. No private content visible. Every admin action is audited. |
@@ -456,7 +461,7 @@ Aggregates only, computed nightly into `metrics_daily` (plus live counts where c
 ## 15. Approvals needed from you 🔒
 1. Create the paid accounts: Vercel Pro, Supabase Pro (staging + production), email provider, Sentry, domain.
 2. Stripe account setup (business details, tax settings), and later the switch from test mode to **live mode**.
-3. Final pricing confirmation ($5 / $29.99, 7-day trial, card required for trial: yes/no).
+3. ~~Final pricing confirmation~~ Confirmed: $5 / $29.99, 7-day trial, no card required.
 4. Legal: Terms of Service, Privacy Policy, refund policy, data processing agreements.
 5. Data-retention policy for long-inactive accounts.
 6. Whether to offer Google and Apple sign-in at launch.

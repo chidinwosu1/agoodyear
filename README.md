@@ -57,17 +57,51 @@ Without Supabase variables the app runs in **Demo Mode**: accounts and data are 
    | --- | --- | --- |
    | `NEXT_PUBLIC_SUPABASE_URL` | Project Settings → API | Public |
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Project Settings → API | Public; safe in the browser because of RLS |
-   | `SUPABASE_SERVICE_ROLE_KEY` | Project Settings → API | **Server-only.** Used by account deletion (`/api/account`) and `scripts/verify-rls.mjs`. Never prefix with `NEXT_PUBLIC_`. |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Project Settings → API | **Server-only.** Used by account deletion, billing (`/api/billing/*`, `/api/stripe/webhook`) and `scripts/verify-rls.mjs`. Never prefix with `NEXT_PUBLIC_`. |
 
 3. Apply the migration and seed (choose one):
    - **Supabase CLI:** `supabase link --project-ref <ref>` then `supabase db push`, then run `supabase/seed.sql` in the SQL editor.
    - **Dashboard:** paste `supabase/migrations/20261130000001_initial_schema.sql`, then `supabase/seed.sql`, into the SQL editor and run them.
-4. Under Authentication → Providers, keep Email enabled. If "Confirm email" is on, users confirm before their first sign-in.
+4. Under Authentication → Providers, keep Email enabled and turn on "Confirm email". Under URL Configuration, add `https://<your-site>/login` and `https://<your-site>/reset-password` as redirect URLs (and the localhost equivalents for development).
 5. Verify data isolation against your project:
 
    ```bash
    npm run verify:rls
    ```
+
+## Billing (free trial + Stripe, test mode)
+
+- Every new account gets a **7-day free trial with full access and no card**. After it ends, the plan stays readable and exportable; creating or changing content needs a subscription. Data is never deleted.
+- Plans: **$5/month** or **$29.99/year** (both journeys included). Prices, trial length and grace days live in the `billing_plans` and `app_config` tables, so they change without a deploy.
+- In Demo Mode the trial works and the plans display, but checkout is disabled.
+
+**Set up Stripe in test mode (free):**
+1. Create a Stripe account and stay in **Test mode**.
+2. Create one product, "The Good Year", with two recurring prices: $5.00 monthly and $29.99 yearly.
+3. Put the test price ids into the database:
+
+   ```sql
+   update billing_plans set stripe_price_id = 'price_…' where id = 'monthly-usd';
+   update billing_plans set stripe_price_id = 'price_…' where id = 'annual-usd';
+   ```
+
+4. Turn on the Customer Portal: Settings → Billing → Customer portal. Allow cancel, switching plans and updating the card.
+5. Add a webhook endpoint `https://<your-site>/api/stripe/webhook` with these events: `checkout.session.completed`, `customer.subscription.*`, `invoice.paid` and `invoice.payment_failed`. For local testing, use `stripe listen --forward-to localhost:3000/api/stripe/webhook` instead.
+6. Set the environment variables:
+   - `STRIPE_SECRET_KEY` (an `sk_test_…` key)
+   - `STRIPE_WEBHOOK_SECRET`
+   - `NEXT_PUBLIC_BILLING_ENABLED=true`
+   - `NEXT_PUBLIC_SITE_URL`
+7. Test with card `4242 4242 4242 4242`, or `4000 0000 0000 0341` for a failed payment.
+
+**Safety:** live keys (`sk_live_…`) are refused unless `STRIPE_LIVE_APPROVED=true`. Only set that after live billing is approved. Card details are handled entirely by Stripe and never touch this app.
+
+**Free hosting while building:**
+- Supabase Free for development and staging. It pauses after a week of inactivity, so it isn't for production.
+- Vercel Hobby, which is for non-commercial use, so switch to Pro before taking real payments.
+- Stripe test mode.
+
+Paid plans (about $50/month) start only at launch.
 
 ## Testing
 
@@ -75,13 +109,15 @@ Without Supabase variables the app runs in **Demo Mode**: accounts and data are 
 npm test
 ```
 
-Unit tests (Vitest) cover dates/weeks and time zones, progress math, recurrence, prioritization, wishlist → goal conversion, roadmap moves, workload warnings, dependencies, demo data integrity and the planning assistant.
+Unit tests (Vitest) cover trial and subscription access rules, pricing, dates/weeks and time zones, progress math, recurrence, prioritization, wishlist → goal conversion, roadmap moves, workload warnings, dependencies, demo data integrity and the planning assistant.
 
 ```bash
 npm run build && npm run test:e2e
 ```
 
-End-to-end tests (Playwright, desktop + mobile viewports) walk the MVP acceptance criteria: sign up, onboarding, 20 wishlist items, convert to goals, themes, priorities, milestones, month moves, scheduling and completing activities, reflections, sign out/in persistence, and isolation between two users.
+GitHub Actions runs typecheck, unit tests, an RLS check on every migration, the build and the end-to-end suite on every pull request.
+
+End-to-end tests (Playwright, desktop + mobile viewports) cover the free trial and read-only mode, journeys, and the MVP acceptance criteria: sign up, onboarding, 20 wishlist items, convert to goals, themes, priorities, milestones, month moves, scheduling and completing activities, reflections, sign out/in persistence, and isolation between two users.
 
 ```bash
 npm run typecheck
