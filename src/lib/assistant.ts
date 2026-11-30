@@ -288,3 +288,12 @@ export const rulesProvider: PlanningProvider = {
     return { suggestions, monthThemes, notes, quarters };
   },
 };
+
+/** Suggested activities for one week of a goal (used by the weekly planner; always shown as a preview first). */
+export function suggestWeekActivities(goal: Goal, weekIndex: number, existingTitles: string[]): string[] {
+  const t = templateFor(goal);
+  const have = new Set(existingTitles.map((x) => x.toLowerCase()));
+  const rotated = [...t.weekly.slice(weekIndex % t.weekly.length), ...t.weekly.slice(0, weekIndex % t.weekly.length)];
+  const picks = rotated.filter((x) => !have.has(x.toLowerCase())).slice(0, 3);
+  return picks.length ? picks : [`Take one step toward "${goal.title}"`, "Review progress and adjust", "Share an update with my accountability partner"];
+}
