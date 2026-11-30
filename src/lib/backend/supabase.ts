@@ -1,0 +1,137 @@
+import { createBrowserClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { defaultProfile } from "../defaults";
+import { detectTimeZone } from "../dates";
+import { emptyPlanData, PLAN_TABLES, type AnnualPlan, type PlanData, type PlanTables, type Profile, type TableName } from "../types";
+import { BackendError, type AuthUser, type Backend, type Devotional } from "./types";
+
+function fail(error: { message: string } | null, friendly?: string): void {
+  if (error) throw new BackendError(friendly ?? error.message);
+}
+
+/** Supabase backend. Only the public anon key is used in the browser; row-level security scopes every query to auth.uid(). */
+export class SupabaseBackend implements Backend {
+  mode = "supabase" as const;
+  private sb: SupabaseClient;
+
+  constructor(url: string, anonKey: string) {
+    this.sb = createBrowserClient(url, anonKey);
+  }
+
+  async currentUser(): Promise<AuthUser | null> {
+    const { data } = await this.sb.auth.getUser();
+    return data.user ? { id: data.user.id, email: data.user.email ?? "" } : null;
+  }
+
+  async signUp(email: string, password: string, firstName: string) {
+    const { data, error } = await this.sb.auth.signUp({ email, password, options: { data: { first_name: firstName } } });
+    fail(error);
+    if (!data.user) throw new BackendError("Please check your email to confirm your account.");
+    if (!data.session) throw new BackendError("Almost there — please confirm your email, then sign in.");
+    return { id: data.user.id, email: data.user.email ?? email };
+  }
+
+  async signIn(email: string, password: string) {
+    const { data, error } = await this.sb.auth.signInWithPassword({ email, password });
+    fail(error, "That email and password don't match. Please try again.");
+    return { id: data.user!.id, email: data.user!.email ?? email };
+  }
+
+  async signOut() {
+    await this.sb.auth.signOut();
+  }
+
+  async deleteAccount() {
+    const res = await fetch("/api/account", { method: "DELETE" });
+    if (!res.ok) throw new BackendError((await res.json().catch(() => ({}))).error ?? "We couldn't delete your account. Please try again.");
+    await this.sb.auth.signOut();
+  }
+
+  async getProfile(user: AuthUser): Promise<Profile> {
+    const { data, error } = await this.sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
+    fail(error);
+    if (data) return { ...defaultProfile(user.id, null, detectTimeZone()), ...data } as Profile;
+    const p = defaultProfile(user.id, null, detectTimeZone());
+    await this.saveProfile(p);
+    return p;
+  }
+
+  async saveProfile(profile: Profile) {
+    const { error } = await this.sb.from("profiles").upsert({ ...profile, user_id: profile.id });
+    fail(error);
+  }
+
+  async listPlans() {
+    const { data, error } = await this.sb.from("annual_plans").select("*").order("year");
+    fail(error);
+    return (data ?? []) as AnnualPlan[];
+  }
+  async createPlan(plan: AnnualPlan) {
+    const { error } = await this.sb.from("annual_plans").insert(plan);
+    fail(error, error?.message.includes("duplicate") ? `You already have a plan for ${plan.year}.` : undefined);
+  }
+  async updatePlan(id: string, patch: Partial<AnnualPlan>) {
+    const { error } = await this.sb.from("annual_plans").update(patch).eq("id", id);
+    fail(error);
+  }
+  async deletePlan(id: string) {
+    const { error } = await this.sb.from("annual_plans").delete().eq("id", id);
+    fail(error);
+  }
+
+  async loadPlan(planId: string): Promise<PlanData> {
+    const out = emptyPlanData();
+    const results = await Promise.all(PLAN_TABLES.map((t) => this.sb.from(t).select("*").eq("plan_id", planId)));
+    results.forEach((r, i) => {
+      fail(r.error);
+      (out[PLAN_TABLES[i]] as unknown[]) = (r.data ?? []).map(stripOwner);
+    });
+    return out;
+  }
+
+  async insert<K extends TableName>(table: K, rows: PlanTables[K][]) {
+    if (!rows.length) return;
+    const { error } = await this.sb.from(table).insert(rows);
+    fail(error);
+  }
+  async update<K extends TableName>(table: K, id: string, patch: Partial<PlanTables[K]>) {
+    const { id: _id, plan_id: _p, created_at: _c, updated_at: _u, ...rest } = patch as Record<string, unknown>;
+    const { error } = await this.sb.from(table).update(rest).eq("id", id);
+    fail(error);
+  }
+  async remove(table: TableName, ids: string[]) {
+    if (!ids.length) return;
+    const { error } = await this.sb.from(table).delete().in("id", ids);
+    fail(error);
+  }
+
+  async importPlanData(_planId: string, data: PlanData) {
+    // wishlist_items ↔ goals reference each other: insert wishlist without the back-link, then goals, then patch the link.
+    const links = data.wishlist_items.filter((w) => w.converted_goal_id).map((w) => ({ id: w.id, converted_goal_id: w.converted_goal_id }));
+    const order: TableName[] = [
+      "life_categories", "themes", "accountability_partners", "wishlist_items", "goals", "goal_themes", "monthly_plans",
+      "goal_months", "milestones", "weekly_plans", "activities", "recurring_activities", "checkins", "prayers", "reflections", "notifications",
+    ];
+    for (const t of order) {
+      let rows = data[t] as PlanTables[typeof t][];
+      if (t === "wishlist_items") rows = (rows as PlanTables["wishlist_items"][]).map((w) => ({ ...w, converted_goal_id: null })) as never;
+      if (t === "activities") {
+        // parents before subtasks
+        const acts = rows as PlanTables["activities"][];
+        rows = [...acts.filter((a) => !a.parent_activity_id), ...acts.filter((a) => a.parent_activity_id)] as never;
+      }
+      for (let i = 0; i < rows.length; i += 500) await this.insert(t, rows.slice(i, i + 500) as never);
+    }
+    for (const l of links) await this.update("wishlist_items", l.id, { converted_goal_id: l.converted_goal_id });
+  }
+
+  async listDevotionals(): Promise<Devotional[]> {
+    const { data } = await this.sb.from("devotionals").select("id, slug, title, author, book, scripture_ref, body").eq("published", true).order("sort_order");
+    return (data ?? []) as Devotional[];
+  }
+}
+
+function stripOwner<T extends Record<string, unknown>>(row: T): T {
+  const { user_id: _u, ...rest } = row;
+  return rest as T;
+}
