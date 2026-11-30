@@ -1,0 +1,124 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  /* The Good Year planner palette: paper, slate-green ink, sage labels, gold rules, and the cover's paint colors. */
+  --bg: #f8f6ef;
+  --surface: #ffffff;
+  --surface-2: #f0f1ea;
+  --ink: #27342f;
+  --muted: #5d7064;
+  --line: #e3e6dc;
+  --gold: #1f73c7;        /* primary accent (planner blue) */
+  --gold-ink: #1a62ab;
+  --gold-soft: #e4eefa;
+  --blush: #f3c2d6;       /* magenta family */
+  --blush-soft: #fcebf2;
+  --rose-ink: #b01f5a;
+  --sage: #17786e;        /* teal family, for "done" */
+  --sage-soft: #dff1ee;
+  --danger: #b5342d;
+  --focus: #1f73c7;
+  --rule: #c7a56c;        /* the planner's gold rule */
+  --tan: #ded1b2;         /* scripture frame */
+  --tan-soft: #fbf8f0;
+  --tan-ink: #7a5f33;
+  --label: #61756a;       /* sage eyebrow labels */
+  --paint-blue: #1f73c7; --paint-magenta: #db296e; --paint-orange: #fa871f; --paint-violet: #5c45b0; --paint-teal: #1f9185; --paint-red: #d14038;
+  --shadow: 0 1px 2px rgb(39 52 47 / 0.04);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161c1a; --surface: #1f2724; --surface-2: #27312d; --ink: #eef1ea; --muted: #a9b8ad; --line: #34403b;
+    --gold: #6aa9ec; --gold-ink: #8cbcf0; --gold-soft: #1d2f44; --blush: #6d2b47; --blush-soft: #3a2230; --rose-ink: #f19bbf;
+    --sage: #6fcfc3; --sage-soft: #1d3632; --danger: #f0938a; --focus: #8cbcf0;
+    --rule: #b8975d; --tan: #5a4f3a; --tan-soft: #232a26; --tan-ink: #d9bf8c; --label: #a3b6a9;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161c1a; --surface: #1f2724; --surface-2: #27312d; --ink: #eef1ea; --muted: #a9b8ad; --line: #34403b;
+  --gold: #6aa9ec; --gold-ink: #8cbcf0; --gold-soft: #1d2f44; --blush: #6d2b47; --blush-soft: #3a2230; --rose-ink: #f19bbf;
+  --sage: #6fcfc3; --sage-soft: #1d3632; --danger: #f0938a; --focus: #8cbcf0;
+  --rule: #b8975d; --tan: #5a4f3a; --tan-soft: #232a26; --tan-ink: #d9bf8c; --label: #a3b6a9;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
+  --color-gold-soft: var(--gold-soft);
+  --color-blush: var(--blush);
+  --color-blush-soft: var(--blush-soft);
+  --color-rose-ink: var(--rose-ink);
+  --color-sage: var(--sage);
+  --color-sage-soft: var(--sage-soft);
+  --color-danger: var(--danger);
+  --color-rule: var(--rule);
+  --color-tan: var(--tan);
+  --color-tan-soft: var(--tan-soft);
+  --color-tan-ink: var(--tan-ink);
+  --color-label: var(--label);
+  --color-paint-blue: var(--paint-blue);
+  --color-paint-magenta: var(--paint-magenta);
+  --color-paint-orange: var(--paint-orange);
+  --color-paint-violet: var(--paint-violet);
+  --color-paint-teal: var(--paint-teal);
+  --color-paint-red: var(--paint-red);
+  --font-display: var(--font-noto), "DejaVu Sans", Verdana, ui-sans-serif, sans-serif;
+  --font-sans: var(--font-noto), "DejaVu Sans", Verdana, ui-sans-serif, system-ui, sans-serif;
+  --shadow-card: var(--shadow);
+}
+
+html, body { background: var(--bg); color: var(--ink); }
+body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+
+.eyebrow { font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: var(--label); }
+.display { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.015em; }
+
+/* Brand art from the planner cover */
+.paint { background: #1b2a4a url("/brand/paint-strip.webp") center / cover; }
+.paint-2 { background: #1b2a4a url("/brand/paint-strip-2.webp") center / cover; }
+.paint-hero { background: #1b2a4a url("/brand/paint-top.webp") center / cover; }
+/* The planner's left page rail: a colored bar with three small paint ticks */
+.page-rail { position: relative; }
+.page-rail::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--rail, var(--paint-blue)); }
+.page-rail::after {
+  content: ""; position: absolute; left: 0; top: 11rem; width: 6px; height: 4.6rem;
+  background: linear-gradient(var(--tick1, var(--paint-magenta)) 0 26%, transparent 26% 37%, var(--tick2, var(--paint-orange)) 37% 63%, transparent 63% 74%, var(--tick3, var(--paint-violet)) 74% 100%);
+}
+.progress-paint { background: linear-gradient(90deg, var(--paint-blue), var(--paint-violet) 40%, var(--paint-magenta) 70%, var(--paint-orange)); }
+
+input, textarea, select { font: inherit; color: inherit; }
+.field {
+  width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.6rem 0.8rem;
+  transition: border-color .15s, box-shadow .15s;
+}
+.field:hover { border-color: color-mix(in oklab, var(--gold) 45%, var(--line)); }
+.field:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px color-mix(in oklab, var(--gold) 20%, transparent); }
+.field::placeholder { color: color-mix(in oklab, var(--muted) 80%, transparent); }
+textarea.field { min-height: 5.5rem; resize: vertical; line-height: 1.5; }
+
+.scrollbar-thin { scrollbar-width: thin; }
+.skeleton { background: linear-gradient(90deg, var(--surface-2), var(--surface), var(--surface-2)); background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: .75rem; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+@media print {
+  nav, header, .no-print { display: none !important; }
+  body { background: white; }
+}
